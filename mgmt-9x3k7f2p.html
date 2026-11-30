@@ -60,6 +60,17 @@
   .unit-row.locked .unit-link .num{background:#b0bec5;}
   .unit-row.locked .unit-link:hover{transform:none;box-shadow:none;}
 
+  .link-edit{flex:0 0 auto;align-self:center;background:#fff;color:#1565c0;border:2px solid #1565c0;border-radius:8px;padding:0 10px;height:38px;font-size:12.5px;font-weight:bold;cursor:pointer;white-space:nowrap;margin-right:6px;}
+  .linkinfo{display:block;color:#666;font-size:11.5px;font-weight:normal;margin-top:2px;word-break:break-all;}
+  .link-box{background:#fff;border-radius:10px;padding:12px 14px;margin:-2px 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.25);}
+  .link-box b{display:block;font-size:14px;margin-bottom:8px;}
+  .link-box input{width:100%;box-sizing:border-box;border:1px solid #999;border-radius:6px;padding:10px;font-size:14px;}
+  .lb-note{color:#555;font-size:12px;margin:6px 0;}
+  .lb-row{display:flex;justify-content:space-between;gap:8px;}
+  .lb-row button{min-height:44px;border-radius:8px;padding:0 14px;font-size:13px;font-weight:bold;cursor:pointer;}
+  .lb-reset{background:#fff;border:1px solid #999;color:#333;}
+  .lb-save{background:#2e7d32;border:none;color:#fff;}
+  .lb-msg{color:#c62828;font-size:12px;margin-top:4px;}
   .lock-toggle{flex:0 0 auto;align-self:center;border:none;border-radius:8px;padding:0 14px;height:38px;font-size:12.5px;font-weight:bold;cursor:pointer;white-space:nowrap;}
   .lock-toggle.open{background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;}
   .lock-toggle.locked{background:#f4f6f8;color:#888;border:1px solid #ddd;}
@@ -254,7 +265,7 @@ const SECTIONS = [
         {n:41, label:7, title:'7.4. 삼각형의 무게중심 의사소통 - 무게중심 팽이 대회', file:'t41-p7mtq2x.html'},
         {n:36, label:8, title:'7.5. 피타고라스 정리 생각열기 - 기울어진 정사각형의 넓이', file:'t36-6xovj7e.html'},
         {n:95, label:'🔗', title:'7. 도형의 닮음과 피타고라스 정리 (Snorkl)', external:true, url:'https://student.snorkl.app/puyjgm'},
-        {n:96, label:'🔗', title:'7단원 마무리하기 (Snorkl)', external:true, url:'https://student.snorkl.app/dw7qth', urlBy:{'3':'https://student.snorkl.app/j6hw6s'}}  // 11/30: 3반만 새 7단원 마무리
+        {n:96, label:'🔗', title:'7단원 마무리하기 (Snorkl)', external:true, url:'https://student.snorkl.app/dw7qth'}
       ]}
   ]},
   { chapter:'VIII. 경우의 수와 확률', groups:[
@@ -340,6 +351,29 @@ function sanitize(s){ return (s||'').trim().replace(/[.#$\[\]\/\s]+/g,'_') || 'x
 let currentRoom = null;
 let accessRef = null;
 let accessData = {}; // {unitNumber: true|false}
+let linkData = {}, linkRef = null;   // 🔗 11/30 반별 외부 링크 {단원번호: 주소}
+const linkOf = n => { const v = linkData[n]; return (typeof v === 'string' && /^https:\/\/\S+$/.test(v)) ? v : ''; };
+function openLinkBox(u, row){
+  const old = row.nextElementSibling; if(old && old.classList.contains('link-box')){ old.remove(); return; }
+  document.querySelectorAll('.link-box').forEach(x=>x.remove());
+  const box = document.createElement('div'); box.className = 'link-box';
+  box.innerHTML = '<b></b><input type="url" placeholder="https://student.snorkl.app/…"><div class="lb-note">👉 이 반 학생에게만 적용돼요. 다른 반은 그대로예요.</div><div class="lb-row"><button class="lb-reset">기본 링크로 되돌리기</button><button class="lb-save">저장</button></div><div class="lb-msg"></div>';
+  box.querySelector('b').textContent = currentRoom + '반 학생에게 보낼 링크 — ' + u.title;
+  const inp = box.querySelector('input'), msg = box.querySelector('.lb-msg');
+  inp.value = linkOf(u.n) || u.url;
+  const done = t => { msg.textContent = t; };
+  box.querySelector('.lb-save').onclick = ()=>{
+    const v = inp.value.trim();
+    if(!/^https:\/\/\S+$/.test(v)){ done('❗ https:// 로 시작하는 주소를 넣어 주세요.'); return; }
+    if(!accessRef){ done('❗ 아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요.'); return; }
+    accessRef.child('links/'+u.n).set(v === u.url ? null : v).then(()=>box.remove()).catch(err=>done('❗ 저장 실패: '+err.message));
+  };
+  box.querySelector('.lb-reset').onclick = ()=>{
+    if(!accessRef) return;
+    accessRef.child('links/'+u.n).set(null).then(()=>box.remove()).catch(err=>done('❗ 실패: '+err.message));
+  };
+  row.after(box); inp.focus();
+}
 let foldRef = null;   // rooms/{반}__access/fold (목차 접기/펼치기)
 
 /* 🏷 2026-10-28 활동 제목 두 줄: "8.2. 확률의 뜻 생각열기 - 동전을 …" → 윗줄(작게) "8.2 확률의 뜻 · 생각열기" + 아랫줄(크게) 질문.
@@ -393,7 +427,9 @@ function buildUnitRow(u){
   if(u.external){
     // Snorkl 같은 외부 사이트 링크: 반 정보는 붙이지 않고 새 탭으로 열지만, 다른
     // 단원과 똑같이 아래 잠금 토글로 열림/잠김을 조절할 수 있다.
-    a.href = (u.urlBy && u.urlBy[String(currentRoom)]) || u.url;   // 반별 링크(urlBy)
+    const own = linkOf(u.n);   // 🔗 11/30 이 반 전용 링크(rooms/{반}__access/links/{n})
+    a.href = own || u.url;
+    { const sm = document.createElement('small'); sm.className = 'linkinfo'; sm.textContent = (own ? currentRoom + '반 전용 링크 · ' : '') + a.href.replace(/^https?:\/\//,''); title.appendChild(sm); }
     a.target = '_blank';
     a.rel = 'noopener';
     arrow.textContent = '↗';
@@ -404,6 +440,12 @@ function buildUnitRow(u){
     arrow.textContent = '›';
   }
 
+  if(u.external){   // ✏️ 링크: 이 반 학생에게만 다른 Snorkl 주소를 보낸다
+    const eb = document.createElement('button');
+    eb.className = 'link-edit'; eb.textContent = '✏️ 링크'; eb.disabled = !FIREBASE_CONFIG.apiKey;
+    eb.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); openLinkBox(u, row); });
+    row.appendChild(eb);
+  }
   if(u.n===0){
     // 0단원(지오지브라 연습)은 항상 열려있다 — 잠금 대상이 아니다.
     const btn=document.createElement('button');
@@ -561,6 +603,9 @@ function goToUnitPage(room){
       foldRef = accessRef.child('fold2');
       foldRef.on('value', snap=>{ tocFoldRemote = snap.val() || {}; applyFoldToDom(); });
       watchReports(); watchPinReq(room); watchP2Sched(room);
+      if(linkRef) linkRef.off(); linkData = {};
+      linkRef = accessRef.child('links');
+      linkRef.on('value', snap=>{ linkData = snap.val() || {}; renderUnitList(); });
       accessRef.child('units').once('value').then(snap=>{
         accessData = snap.val() || {};
         try{ localStorage.setItem('mgmt_access_'+sanitize(room), JSON.stringify(accessData)); }catch(e){}
