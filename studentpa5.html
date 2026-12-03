@@ -35,6 +35,11 @@
   #scanBox{border:1px solid #ddd;border-radius:8px;background:#fafafa;overflow:auto;max-height:80vh;touch-action:pan-x pan-y pinch-zoom;}
   #scanBox img{display:block;width:100%;height:auto;}
   .zoom{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;}
+  .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px;}
+  .tabs .btn{padding:8px 2px;}
+  .pbox{border:1px solid #ddd;border-radius:8px;overflow:auto;background:#fff;touch-action:pan-x pan-y pinch-zoom;}
+  .pbox img{display:block;width:100%;height:auto;}
+  @media(max-width:500px){ .wrap{padding:10px;} .card{padding:12px 10px;} }
   .notice{white-space:pre-wrap;word-break:break-word;font-size:14.5px;}
 </style>
 </head>
@@ -60,7 +65,7 @@
   <div class="wrap">
     <div class="card" id="scoreCard"></div>
     <div class="card" id="scanCard"><h2>📝 내 답안</h2><div id="scanArea" class="muted">불러오는 중…</div></div>
-    <div class="card" id="pdfCard" style="display:none;"><h2>📄 채점 기준</h2><button type="button" class="btn" id="pdfBtn">채점기준 안내 보기 (PDF)</button></div>
+    <div class="card" id="pdfCard" style="display:none;"><h2>📄 채점 기준</h2><div class="muted" style="margin-bottom:8px;">내가 고른 증명을 눌러 내 답안과 비교해 보세요.</div><div class="tabs" id="pdfTabs"></div><div id="pdfArea"></div></div>
     <div class="card" id="noticeCard" style="display:none;"><h2>🙋 이의 신청 안내</h2><div class="notice" id="noticeText"></div></div>
   </div>
 </div>
@@ -110,23 +115,28 @@ function paintScan(){
 function paintNotice(t){ if(t && String(t).trim()){ $('noticeText').textContent = t; $('noticeCard').style.display = 'block'; } }
 function showApp(){ $('gateScreen').style.display = 'none'; $('appScreen').style.display = 'block'; }
 
+/* 채점 기준: 선생님이 올린 PDF를 쪽마다 그림으로 바꿔 둔 것(rooms/__pa5/pdf/pg)을 카드 폭에 맞춰 보여 준다.
+   1쪽 = 원칙, 다음 쪽부터 증명 1·2·3… (누른 쪽만 불러온다) */
+let pdfCur = 0, pdfZoom = 1; const pdfImg = {};
 async function setupPdf(db){
   const meta = (await db.ref(ROOT + '/pdf/meta').once('value')).val();
-  if(!meta || !meta.n) return;
+  if(!meta || !meta.pn) return;
   $('pdfCard').style.display = 'block';
-  let url = null;
-  $('pdfBtn').onclick = async () => {
-    if(!url){
-      $('pdfBtn').disabled = true; $('pdfBtn').textContent = '불러오는 중…';
-      try{
-        const parts = [];
-        for(let i = 0; i < meta.n; i++) parts.push((await db.ref(ROOT + '/pdf/c/' + i).once('value')).val() || '');
-        url = URL.createObjectURL(new Blob([b64u8(parts.join(''))], { type:'application/pdf' }));
-      }catch(e){ alert('채점 기준을 불러오지 못했어요.'); }
-      $('pdfBtn').disabled = false; $('pdfBtn').textContent = '채점기준 안내 보기 (PDF)';
-    }
-    if(url) window.open(url, '_blank') || (location.href = url);
+  const label = i => i === 0 ? '원칙' : '증명 ' + i;
+  if(meta.pn > 5) $('pdfTabs').style.gridTemplateColumns = 'repeat(auto-fill,minmax(64px,1fr))';
+  const show = async i => {
+    pdfCur = i;
+    $('pdfTabs').innerHTML = Array.from({ length: meta.pn }, (_, k) => `<button type="button" class="btn${k===i?' on':''}" data-k="${k}">${label(k)}</button>`).join('');
+    $('pdfTabs').querySelectorAll('[data-k]').forEach(b => b.onclick = () => show(+b.dataset.k));
+    if(!pdfImg[i]){ $('pdfArea').innerHTML = '<div class="muted">불러오는 중…</div>'; pdfImg[i] = (await db.ref(ROOT + '/pdf/pg/' + i).once('value')).val(); }
+    if(pdfCur !== i) return;
+    if(!pdfImg[i]){ $('pdfArea').innerHTML = '<div class="muted">불러오지 못했어요.</div>'; return; }
+    $('pdfArea').innerHTML = `<div class="pbox"><img src="${pdfImg[i]}" alt="채점 기준 ${label(i)}" style="width:${pdfZoom*100}%"></div>
+      <div class="zoom"><button type="button" class="btn" id="pzOut" ${pdfZoom<=1?'disabled':''}>－ 작게</button><button type="button" class="btn" id="pzIn" ${pdfZoom>=2.5?'disabled':''}>＋ 크게</button></div>`;
+    $('pzIn').onclick = () => { pdfZoom = Math.min(2.5, pdfZoom + 0.5); show(pdfCur); };
+    $('pzOut').onclick = () => { pdfZoom = Math.max(1, pdfZoom - 0.5); show(pdfCur); };
   };
+  show(0);
 }
 
 if(PREVIEW_MODE){

@@ -9,6 +9,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
   *{box-sizing:border-box;}
   body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f6f8;margin:0;color:#222;line-height:1.55;}
@@ -72,9 +73,9 @@
   </div>
 
   <div class="card">
-    <h2>📄 채점기준 안내 PDF <span class="muted">(학생 누구나 볼 수 있음)</span></h2>
+    <h2>📄 채점기준 안내 PDF <span class="muted">(학생 누구나 볼 수 있음 · 학생 화면에는 쪽마다 [원칙]·[증명1]… 버튼으로 보여요)</span></h2>
     <div class="row"><span id="pdfState" class="muted">확인 중…</span>
-      <button class="btn" id="pdfView">보기</button><button class="btn" id="pdfUp">PDF 올리기·바꾸기</button></div>
+      <button class="btn" id="pdfView">원본 보기</button><button class="btn" id="pdfUp">PDF 올리기·바꾸기</button></div>
     <input type="file" id="pdfIn" accept="application/pdf" style="display:none;">
   </div>
 
@@ -300,23 +301,43 @@ $('openBtn').onclick = () => setControl(true).catch(e => alert(e.message));
 $('closeBtn').onclick = () => setControl(false).catch(e => alert(e.message));
 $('noticeBtn').onclick = () => setControl(!!control.open).then(() => alert('저장했어요.')).catch(e => alert(e.message));
 
+/* 채점기준 PDF → 쪽마다 그림(폭 1200px jpg)으로 바꿔 rooms/__pa5/pdf/pg/{쪽}에 저장.
+   학생 화면은 그림을 카드 폭에 맞춰 보여 준다(디벗 가로·세로·휴대폰 모두, 2026-12-03 시안 승인). 원본 PDF도 c/에 남긴다. */
+async function pdfToPages(u8){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc = await pdfjsLib.getDocument({ data: u8 }).promise, out = [];
+  for(let i = 1; i <= doc.numPages; i++){
+    const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1200 / v1.width });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: g, viewport: vp }).promise;
+    out.push(cv.toDataURL('image/jpeg', 0.85));
+  }
+  return out;
+}
+async function pdfBytes(m){ const parts = []; for(let i = 0; i < m.n; i++) parts.push((await db.ref(ROOT + '/pdf/c/' + i).once('value')).val() || ''); return b64u8(parts.join('')); }
+async function makePages(u8){
+  const pages = await pdfToPages(u8), pg = {}; pages.forEach((d, i) => pg[i] = d);
+  await db.ref(ROOT + '/pdf/pg').set(pg); await db.ref(ROOT + '/pdf/meta/pn').set(pages.length);
+  return pages.length;
+}
 async function paintPdf(){
-  const m = (await db.ref(ROOT + '/pdf/meta').once('value')).val();
-  $('pdfState').textContent = m && m.n ? `올림: ${m.name || 'PDF'} (${Math.round((m.size||0)/1024)}KB)` : '아직 없어요.';
+  let m = (await db.ref(ROOT + '/pdf/meta').once('value')).val();
+  if(m && m.n && !m.pn){ $('pdfState').textContent = '학생용 그림으로 바꾸는 중…'; try{ await makePages(await pdfBytes(m)); m = (await db.ref(ROOT + '/pdf/meta').once('value')).val(); }catch(e){} }
+  $('pdfState').textContent = m && m.n ? `올림: ${m.name || 'PDF'} (${Math.round((m.size||0)/1024)}KB${m.pn ? ` · 학생 화면 ${m.pn}쪽` : ' · <그림 바꾸기 실패>'})` : '아직 없어요.';
   $('pdfView').disabled = !(m && m.n);
-  $('pdfView').onclick = async () => {
-    const parts = []; for(let i = 0; i < m.n; i++) parts.push((await db.ref(ROOT + '/pdf/c/' + i).once('value')).val() || '');
-    window.open(URL.createObjectURL(new Blob([b64u8(parts.join(''))], { type:'application/pdf' })), '_blank');
-  };
+  $('pdfView').onclick = async () => { window.open(URL.createObjectURL(new Blob([await pdfBytes(m)], { type:'application/pdf' })), '_blank'); };
 }
 $('pdfUp').onclick = () => $('pdfIn').click();
 $('pdfIn').onchange = async () => {
   const f = $('pdfIn').files[0]; if(!f) return;
   if(f.size > 8 * 1024 * 1024){ alert('8MB보다 작은 PDF로 올려 주세요.'); return; }
   $('pdfState').textContent = '올리는 중…';
-  const b = u8b64(new Uint8Array(await f.arrayBuffer())), CH = 400000, c = {};
+  const u8 = new Uint8Array(await f.arrayBuffer()), b = u8b64(u8), CH = 400000, c = {};
   for(let i = 0; i * CH < b.length; i++) c[i] = b.slice(i * CH, (i + 1) * CH);
-  await db.ref(ROOT + '/pdf').set({ c, meta: { n: Object.keys(c).length, name: f.name, size: f.size, at: firebase.database.ServerValue.TIMESTAMP } });
+  let pg = {}, pn = 0;
+  try{ (await pdfToPages(u8)).forEach((d, i) => { pg[i] = d; pn++; }); }catch(e){ alert('PDF를 그림으로 바꾸지 못했어요. 원본만 올려요.'); }
+  await db.ref(ROOT + '/pdf').set({ c, pg, meta: { n: Object.keys(c).length, pn, name: f.name, size: f.size, at: firebase.database.ServerValue.TIMESTAMP } });
   $('pdfIn').value = ''; paintPdf();
 };
 
