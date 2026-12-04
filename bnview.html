@@ -49,6 +49,12 @@
   .bnit .dots i.f{background:#43a047;} .bnit-r.lost .dots i.f{background:#fb8c00;}
   .bnit .pt{font-weight:bold;font-size:15px;min-width:34px;text-align:right;} .bnit .pt small{font-size:11px;color:#999;font-weight:normal;}
   .bnit .minus{background:#e53935;color:#fff;border-radius:10px;padding:1px 8px;font-size:12.5px;font-weight:bold;min-width:30px;text-align:center;}
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px;}
+  .tb{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;min-height:48px;font-weight:bold;font-size:14px;font-family:inherit;display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1.15;cursor:pointer;}
+  .tb small{font-size:11px;font-weight:normal;} .tb.on{background:#1565c0;color:#fff;}
+  .fin{background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.07);}
+  .fin table{width:100%;border-collapse:collapse;font-size:15px;} .fin td{padding:10px 6px;border-bottom:1px solid #eee;} .fin td:last-child{text-align:right;font-weight:bold;}
+  .fin .big{font-size:40px;font-weight:bold;color:#1a237e;} .fin .rule{font-size:12.5px;color:#666;margin-top:10px;line-height:1.6;}
   .bnit .ok{color:#43a047;font-weight:bold;min-width:30px;text-align:center;}
 </style>
 </head>
@@ -73,10 +79,13 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const BN_ITEMS = [['학습목표','각 소단원의 학습 목표가 각 단원의 내용에 포함되어 있는가?',4],['6.1단원','이등변삼각형의 성질, 이등변삼각형의 조건, 수직이등분선의 성질',2],['6.2단원','직각삼각형의 합동조건, 각의 이등분선의 성질',2],['6.3단원','삼각형의 외심(용어 정리, 찾는 방법, 위치, 성질)',2],['6.4단원','삼각형의 내심(용어 정리, 찾는 방법, 성질)',2],['6.5·6.6단원','평행사변형의 성질, 평행사변형이 되는 조건',2],['6.7단원','직사각형·마름모·정사각형의 성질, 등변사다리꼴의 뜻과 성질',2],['6.7단원','여러 가지 사각형의 관계도',2],['형식','정리의 구조와 통일성, 내용의 순서와 연계성, 표현의 적절성',2]];
-function itemsHTML(items){
-  if (!Array.isArray(items) || items.length !== 9) return '';
+/* 2026-12-04 3회(VII 단원) 항목 8칸 */
+const BN3_ITEMS = [['학습목표','각 소단원의 학습 목표가 각 단원의 내용에 포함되어 있는가?',5],['7.1단원 ①','도형의 닮음, 닮음비, 평면도형에서 닮음의 성질',2],['7.1단원 ②','입체도형에서의 닮음, 입체도형에서 닮음의 성질, 닮은 도형의 넓이의 비와 부피의 비',2],['7.2단원','삼각형의 닮음 조건, 직각삼각형의 닮음',2],['7.3단원','삼각형에서 평행선에 의해 생기는 선분의 길이의 비, 두 변의 중점을 연결한 선분의 성질, 평행선 사이의 선분의 길이의 비 (그림 포함)',3],['7.4단원','삼각형의 무게중심, 삼각형의 무게중심과 넓이',2],['7.5단원','피타고라스 정리, 직각삼각형이 되는 조건',2],['형식','정리의 구조와 그 통일성, 내용들의 순서와 연계성, 표현의 적절성 등',2]];
+function itemsHTML(items, LIST){
+  LIST = LIST || BN_ITEMS;
+  if (!Array.isArray(items) || items.length !== LIST.length) return '';
   const tot = items.reduce((s, x) => s + (+x || 0), 0);
-  return `<div class="bnit"><div class="bnit-h"><span>📋 항목별 점수</span><span class="bnit-t">${tot}<small> / 20</small></span></div>` + BN_ITEMS.map(([u, d, m], k) => {
+  return `<div class="bnit"><div class="bnit-h"><span>📋 항목별 점수</span><span class="bnit-t">${tot}<small> / 20</small></span></div>` + LIST.map(([u, d, m], k) => {
     const g = +items[k], lost = m - g;
     const dots = Array.from({ length: m }, (_, i) => `<i class="${i < g ? 'f' : ''}"></i>`).join('');
     return `<div class="bnit-r${lost ? ' lost' : ''}"><div class="bnit-l"><b>${esc(u)}</b><span>${esc(d)}</span></div><div class="bnit-s"><span class="dots">${dots}</span><span class="pt">${g}<small>/${m}</small></span>${lost ? `<span class="minus">−${lost}</span>` : '<span class="ok">✓</span>'}</div></div>`; }).join('') + `</div>`;
@@ -101,22 +110,71 @@ async function go(){
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || '잠시 후 다시 시도해 주세요.');
     try { localStorage.setItem('ggb_profile_v1', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('ggb_profile_v1') || '{}'), { classNo: cls, number: num, name }))); } catch (e) {}
-    show(j, cls, num, name);
+    show(j, cls, num, name, code);
   } catch (e) { err.textContent = e.message; }
   b.disabled = false; b.textContent = '내 배움노트 보기';
 }
-function show(j, cls, num, name){
+/* 2026-12-04 회차 탭: [1회][2회][3회][최종] (선생님 승인 시안).
+   2회 = 지금까지의 결과(api/bn-view). 3회·1회 총점 = api/pa5(ns:'bn3')가 본인 확인 뒤 준 열쇠로 rooms/__bn3을 풀어서 본다.
+   최종 = 세 회 합계 달성률 → 90% 이상 10점, 그 아래는 10%마다 1점씩 내려감(선생님 기준). */
+const FB = { key:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', db:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app' };
+const b64u8 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+async function fbGet(path){
+  if (!FB.tok){ const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB.key, { method:'POST', headers:{'content-type':'application/json'}, body:'{"returnSecureToken":true}' }); FB.tok = (await r.json()).idToken; }
+  return (await fetch(FB.db + '/' + path + '.json?auth=' + FB.tok)).json();
+}
+async function load3(cls, num, name, pin){
+  const r = await fetch('/api/pa5', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ ns:'bn3', action:'student', classNo:cls, number:num, name, pin }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { closed: !!j.closed, err: j.error || '' };
+  const key = await crypto.subtle.importKey('raw', b64u8(j.key), 'AES-GCM', false, ['decrypt']);
+  const dec = async box => new Uint8Array(await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64u8(box.iv) }, key, b64u8(box.ct)));
+  const meta = await fbGet('rooms/__bn3/meta/' + j.id);
+  if (!meta || !meta.s) return { none: true, notice: j.notice };
+  const sc = JSON.parse(new TextDecoder().decode(await dec(meta.s)));
+  const pages = [];
+  for (let i = 0; i < (meta.n || 0); i++){ const box = await fbGet('rooms/__bn3/img/' + j.id + '/' + i); if (box) pages.push(URL.createObjectURL(new Blob([await dec(box)], { type:'image/jpeg' }))); }
+  return { sc, pages, notice: j.notice };
+}
+const finalOf = pct => pct >= 90 ? 10 : Math.max(0, Math.floor(pct / 10) + 1);
+function pagesHTML(pages){ return pages.map((u, i) => `<div class="pg"><div class="cap"><span>${i + 1}쪽</span><a href="${esc(u)}" target="_blank" rel="noopener">🔍 크게 보기</a></div><a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${i + 1}쪽" loading="lazy"></a></div>`).join(''); }
+function show(j, cls, num, name, pin){
   $('gate').style.display = 'none';
   const R = $('result'); R.style.display = '';
   const again = `<button class="again" id="again">다른 학생으로 다시 보기</button>`;
-  if (j.closed) { R.innerHTML = `<div class="box">아직 결과를 볼 수 있는 기간이 아니에요. 선생님이 공개하면 다시 들어와 주세요.<br><br>${again}</div>`; }
-  else if (j.none) { R.innerHTML = `<div class="box">${esc(cls)}반 ${esc(num)}번의 채점된 배움노트가 아직 없어요. 선생님께 여쭤봐 주세요.<br><br>${again}</div>`; }
-  else {
-    R.innerHTML = `<div class="head"><div class="who">${esc(cls)}반 ${esc(num)}번 <b>${esc(name)}</b></div><div class="score">총점 <b>${esc(j.score)}</b>/ ${esc(j.max || 20)}</div>${again}</div>
-      <p class="tip">${(j.pages || []).length ? '👆 사진을 누르면 크게 볼 수 있어요. ' : (Array.isArray(j.items) ? '' : '📷 채점된 노트 사진은 곧 올라와요. ')}채점에 궁금한 점이 있으면 선생님께 말씀드려요.</p>`
-      + (j.pages || []).map((u, i) => `<div class="pg"><div class="cap"><span>${i + 1}쪽</span><a href="${esc(u)}" target="_blank" rel="noopener">🔍 크게 보기</a></div><a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${i + 1}쪽" loading="lazy"></a></div>`).join('');
-  }
+  const who = `<div class="head"><div class="who">${esc(cls)}반 ${esc(num)}번 <b>${esc(name)}</b></div>${again}</div>`;
+  const pane2 = j.closed ? `<div class="box">2회 결과는 지금 볼 수 있는 기간이 아니에요.</div>`
+    : j.none ? `<div class="box">2회 채점된 배움노트가 없어요. 선생님께 여쭤봐 주세요.</div>`
+    : `<div class="head"><div class="who">2회</div><div class="score">총점 <b>${esc(j.score)}</b>/ ${esc(j.max || 20)}</div></div>
+       <p class="tip">${(j.pages || []).length ? '👆 사진을 누르면 크게 볼 수 있어요. ' : ''}채점에 궁금한 점이 있으면 선생님께 말씀드려요.</p>` + pagesHTML(j.pages || []);
+  R.innerHTML = who + `<div class="tabs" id="tabs"></div><div id="pane"><div class="box">불러오는 중…</div></div>`;
   $('again').addEventListener('click', () => { R.style.display = 'none'; R.innerHTML = ''; $('gate').style.display = ''; $('code').value = ''; });
+  const panes = { 2: pane2, 1: '<div class="box">불러오는 중…</div>', 3: '<div class="box">불러오는 중…</div>', 4: '<div class="box">불러오는 중…</div>' };
+  let cur = 2;
+  const paint = () => {
+    $('tabs').innerHTML = [[1,'1회'],[2,'2회'],[3,'3회<small>VII 닮음</small>'],[4,'최종<small>10점</small>']].map(([k, t]) => `<button type="button" class="tb${k === cur ? ' on' : ''}" data-k="${k}">${t}</button>`).join('');
+    $('tabs').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { cur = +b.dataset.k; paint(); });
+    $('pane').innerHTML = panes[cur];
+  };
+  paint();
+  load3(cls, num, name, pin).then(t => {
+    const sc = t.sc || {}, r1 = sc.r1, r2 = (!j.closed && !j.none && isFinite(+j.score)) ? +j.score : null, r3 = sc.score;
+    const note = t.notice ? `<div class="box" style="text-align:left;white-space:pre-wrap;margin-top:12px;">🙋 ${esc(t.notice)}</div>` : '';
+    panes[1] = r1 != null ? `<div class="head"><div class="who">1회</div><div class="score">총점 <b>${esc(r1)}</b>/ 20</div></div><p class="tip">1회는 채점된 노트 사진 없이 총점만 있어요.</p>`
+      : `<div class="box">${t.closed ? '1회 점수는 3회 결과와 함께 공개돼요.' : '1회 점수가 아직 없어요. 선생님께 여쭤봐 주세요.'}</div>`;
+    panes[3] = t.closed ? `<div class="box">3회 결과는 아직 볼 수 있는 기간이 아니에요. 선생님이 공개하면 다시 들어와 주세요.</div>`
+      : t.none || !t.sc ? `<div class="box">${esc(t.err || '3회 채점된 배움노트가 아직 없어요. 선생님께 여쭤봐 주세요.')}</div>`
+      : `<div class="head"><div class="who">3회</div><div class="score">총점 <b>${esc(r3)}</b>/ 20</div></div>` + itemsHTML(sc.items, BN3_ITEMS)
+        + `<p class="tip">${t.pages.length ? '👆 사진을 누르면 크게 볼 수 있어요. ' : ''}채점에 궁금한 점이 있으면 선생님께 말씀드려요.</p>` + pagesHTML(t.pages) + note;
+    if ([r1, r2, r3].every(v => v != null && isFinite(+v))){
+      const sum = +r1 + +r2 + +r3, pct = Math.round(sum / 60 * 1000) / 10;
+      panes[4] = `<div class="fin"><table><tr><td>1회</td><td>${r1} / 20</td></tr><tr><td>2회</td><td>${r2} / 20</td></tr><tr><td>3회</td><td>${r3} / 20</td></tr><tr><td><b>합계</b></td><td>${sum} / 60 · 달성률 ${pct}%</td></tr></table>
+        <div style="text-align:center;margin-top:14px">최종 점수<br><span class="big">${finalOf(pct)}</span> / 10점</div>
+        <div class="rule">90% 이상 10점, 그 아래는 10%마다 1점씩 내려가요. (예: 80% 이상 9점, 70% 이상 8점 …)</div></div>`;
+    } else panes[4] = `<div class="box">${t.closed ? '최종 점수는 3회 결과와 함께 공개돼요.' : '1·2·3회 점수가 모두 있어야 최종 점수를 계산할 수 있어요.'}</div>`;
+    if (!t.closed && t.sc) cur = 3;
+    paint();
+  }).catch(() => { panes[1] = panes[3] = panes[4] = '<div class="box">불러오지 못했어요. 잠시 뒤 다시 해 보세요.</div>'; paint(); });
 }
 $('go').addEventListener('click', go);
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
