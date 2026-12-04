@@ -166,9 +166,11 @@ function show(j, cls, num, name, pin){
       : t.none || !t.sc ? `<div class="box">${esc(t.err || '3회 채점된 배움노트가 아직 없어요. 선생님께 여쭤봐 주세요.')}</div>`
       : `<div class="head"><div class="who">3회</div><div class="score">총점 <b>${esc(r3)}</b>/ 20</div></div>` + itemsHTML(sc.items, BN3_ITEMS)
         + `<p class="tip">${t.pages.length ? '👆 사진을 누르면 크게 볼 수 있어요. ' : ''}채점에 궁금한 점이 있으면 선생님께 말씀드려요.</p>` + pagesHTML(t.pages) + note;
-    if ([r1, r2, r3].every(v => v != null && isFinite(+v))){
-      const sum = +r1 + +r2 + +r3, pct = Math.round(sum / 60 * 1000) / 10;
-      panes[4] = `<div class="fin"><table><tr><td>1회</td><td>${r1} / 20</td></tr><tr><td>2회</td><td>${r2} / 20</td></tr><tr><td>3회</td><td>${r3} / 20</td></tr><tr><td><b>합계</b></td><td>${sum} / 60 · 달성률 ${pct}%</td></tr></table>
+    /* 전학 온 학생(sc.tr): 있는 회차 점수만으로 100% 환산(2026-12-04 선생님 결정) */
+    const rs = [[1, r1], [2, r2], [3, r3]].filter(([, v]) => v != null && isFinite(+v));
+    if (rs.length === 3 || (sc.tr && rs.length)){
+      const sum = rs.reduce((x, [, v]) => x + +v, 0), mx = 20 * rs.length, pct = Math.round(sum / mx * 1000) / 10;
+      panes[4] = `<div class="fin"><table>${rs.map(([k, v]) => `<tr><td>${k}회</td><td>${v} / 20</td></tr>`).join('')}<tr><td><b>합계</b></td><td>${sum} / ${mx} · 달성률 ${pct}%</td></tr></table>${rs.length < 3 ? '<p class="rule">전학 온 학생이라 본 회차 점수만으로 계산했어요.</p>' : ''}
         <div style="text-align:center;margin-top:14px">최종 점수<br><span class="big">${finalOf(pct)}</span> / 10점</div>
         <div class="rule">90% 이상 10점, 그 아래는 10%마다 1점씩 내려가요. (예: 80% 이상 9점, 70% 이상 8점 …)</div></div>`;
     } else panes[4] = `<div class="box">${t.closed ? '최종 점수는 3회 결과와 함께 공개돼요.' : '1·2·3회 점수가 모두 있어야 최종 점수를 계산할 수 있어요.'}</div>`;
