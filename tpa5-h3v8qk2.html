@@ -118,7 +118,7 @@ const ROOT = 'rooms/__' + NS, UNIT_NO = 27, CLASSES = ['5','6','7','8'], MAXSC =
 if(NS === 'bn3'){
   document.title = '배움노트 3회 결과 올리기 (교사)';
   document.querySelector('header h1').textContent = '📊 배움노트 정리 수행평가 3회 결과 올리기 · 교사';
-  document.querySelector('#drop').innerHTML = '여기에 <b>학번_쪽.jpg</b>(예: 20601_1.jpg, 20601_2.jpg) 여러 개와 <b>scores.csv</b>(학번,점수,항목,1회)를 끌어다 놓거나, 눌러서 고르세요.<br><span class="muted">이 컴퓨터에서 학생마다 잠근 뒤 저장해요. 학생은 배움노트 결과 보기의 [3회]·[최종]에서 봐요.</span>';
+  document.querySelector('#drop').innerHTML = '여기에 <b>학번_쪽.jpg</b>(예: 20601_1.jpg, 20601_2.jpg) 여러 개와 <b>scores.csv</b>(학번,점수,항목,1회,전학)를 끌어다 놓거나, 눌러서 고르세요.<br><span class="muted">이 컴퓨터에서 학생마다 잠근 뒤 저장해요. 학생은 배움노트 결과 보기의 [3회]·[최종]에서 봐요.</span>';
   document.querySelector('#pdfState').closest('.card').style.display = 'none';
   document.querySelectorAll('thead th')[2].textContent = '1회 총점';
 }
@@ -168,7 +168,7 @@ async function toPages(file, mode){
 }
 const idOfName = n => (String(n).match(/20[5-8]\d{2}/) || [])[0] || '';
 
-async function saveStudent(id, { pagesU8, score, final, items, r1 }){
+async function saveStudent(id, { pagesU8, score, final, items, r1, tr }){
   const [key] = await keysFor([id]);
   const old = (await db.ref(ROOT + '/meta/' + id).once('value')).val();
   let sc = { score: null, final: null };
@@ -177,6 +177,7 @@ async function saveStudent(id, { pagesU8, score, final, items, r1 }){
   if(final !== undefined) sc.final = final;
   if(items !== undefined) sc.items = items;
   if(r1 !== undefined) sc.r1 = r1;
+  if(tr !== undefined) sc.tr = tr;
   let n = old && old.n || 0;
   if(pagesU8){
     const img = {}; for(let i = 0; i < pagesU8.length; i++) img[i] = await enc(key, pagesU8[i]);
@@ -188,7 +189,7 @@ async function saveStudent(id, { pagesU8, score, final, items, r1 }){
 
 function parseCSV(text){
   const rows = text.replace(/^﻿/, '').split(/\r?\n/).map(l => l.split(',').map(x => x.trim().replace(/^"|"$/g, ''))).filter(r => r.join('').length);
-  const head = rows[0] || [], iId = head.indexOf('학번'), iSc = head.indexOf('점수'), iIt = head.indexOf('항목'), iR1 = head.indexOf('1회');
+  const head = rows[0] || [], iId = head.indexOf('학번'), iSc = head.indexOf('점수'), iIt = head.indexOf('항목'), iR1 = head.indexOf('1회'), iTr = head.indexOf('전학');
   const map = {}, bad = [], extra = {};
   rows.slice(iId >= 0 ? 1 : 0).forEach(r => {
     const id = idOfName(r[iId >= 0 ? iId : 0]), v = r[iSc >= 0 ? iSc : 3];
@@ -198,6 +199,7 @@ function parseCSV(text){
     const ex = {};
     if(iIt >= 0 && r[iIt]){ const it = r[iIt].split('|').map(Number); if(it.every(isFinite) && it.reduce((a, b) => a + b, 0) === num) ex.items = it; else bad.push(r.join(',') + ' (항목 합 ≠ 점수)'); }
     if(iR1 >= 0 && r[iR1] !== '' && r[iR1] != null && isFinite(Number(r[iR1]))) ex.r1 = Number(r[iR1]);
+    if(iTr >= 0 && /^(1|o|y|전학)$/i.test(r[iTr] || '')) ex.tr = 1; /* 2026-12-07 전학 온 학생 → 최종을 있는 회차만으로 */
     extra[id] = ex;
   });
   return { map, bad, extra };
@@ -232,7 +234,7 @@ async function bulk(files){
       } else if(imgs[id]) pagesU8 = await toPages(imgs[id], 'auto');
       if(NS !== 'bn3' && pagesU8 && pagesU8.length === 2) split2++;
       const ex = csv && csv.extra[id] || {};
-      await saveStudent(id, { pagesU8, score: id in scores ? scores[id] : undefined, items: ex.items, r1: ex.r1 });
+      await saveStudent(id, { pagesU8, score: id in scores ? scores[id] : undefined, items: ex.items, r1: ex.r1, tr: ex.tr });
       done++;
     }catch(e){ fail.push(id + ' (' + e.message + ')'); }
   }
