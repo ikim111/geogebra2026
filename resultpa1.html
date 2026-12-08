@@ -11,7 +11,7 @@
   }
   *{box-sizing:border-box;}
   body{font-family:-apple-system,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;background:var(--bg);margin:0;color:#222;}
-  .wrap{max-width:640px;margin:0 auto;padding:16px 14px 60px;}
+  .wrap{max-width:720px;margin:0 auto;padding:16px 14px 60px;}
   .titlebar{background:#fff;padding:14px 16px;border-bottom:1px solid #e0e0e0;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;}
   .titlebar h1{font-size:16px;margin:0;color:var(--blue);}
   .titlebar .homeBtn{flex:0 0 auto;font-size:16px;text-decoration:none;color:#555;background:#f4f6f8;border:1px solid #ddd;border-radius:6px;padding:6px 10px;line-height:1;}
@@ -48,10 +48,11 @@
   .snapshot-wrap{border:1px solid #e2e2e2;border-radius:8px;overflow:hidden;margin:8px 0 10px;background:#fff;}
   .snapshot-wrap svg{width:100%;height:auto;display:block;}
 </style>
+<script src="pascore.js"></script>
 </head>
 <body>
 
-<div class="titlebar"><a href="student.html" class="homeBtn" title="과제 목록으로">🏠</a><h1>📐 삼각형의 외심과 내심 — 내 성적 확인</h1></div>
+<div id="stickyBar" class="titlebar"><a href="student.html" class="homeBtn" title="과제 목록으로">🏠</a><div id="unitTitleBar"><small>📊 수행평가 점수 확인</small>외심·내심 문제해결력</div></div>
 
 <div class="wrap">
 
@@ -95,15 +96,11 @@
   </div>
 
   <div id="resultArea" style="display:none;">
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div style="font-size:14px;color:#555;"><b id="resultName"></b>님의 채점 결과</div>
-        <span style="font-size:11.5px;color:#2e7d32;"><span class="live-dot"></span>실시간 연동중</span>
-      </div>
-      <div class="total-score">
-        <div class="num" id="totalScoreNum">-</div>
-        <div class="label">총점 (20점 만점)</div>
-      </div>
+    <div class="pa-score">
+      <div class="pa-who" style="display:flex;justify-content:space-between;align-items:center;"><span><b id="resultName"></b></span><span style="font-size:11.5px;color:#2e7d32;"><span class="live-dot"></span>실시간 연동중</span></div>
+      <div class="pa-lab">내 점수</div>
+      <div class="pa-big"><b id="totalScoreNum">-</b><small> / 20</small></div>
+      <div class="pa-neis" id="paNeis" style="display:none">나이스 반영 <b id="paNeisNum"></b> / 10점</div>
     </div>
     <div id="tasksContainer"></div>
     <a href="#" class="switch-link" id="switchLink">다른 사람으로 확인하기</a>
@@ -422,7 +419,8 @@ function renderResult(s, displayName){
   document.getElementById('resultName').textContent = s.name || displayName;
 
   const total = computeStudentTotalScore(s);
-  document.getElementById('totalScoreNum').textContent = total.score + ' / ' + total.maxScore;
+  document.getElementById('totalScoreNum').textContent = total.score;   // 2026-12-08 공통 틀: 만점은 옆 작은 글씨, 나이스 반영 = 반으로 나눠 반올림
+  document.getElementById('paNeisNum').textContent = Math.round(total.score / 2); document.getElementById('paNeis').style.display = '';
 
   const tasks = buildTasks(s.assignment);
   const container = document.getElementById('tasksContainer');

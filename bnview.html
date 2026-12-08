@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>배움노트 정리 수행평가 결과 보기</title>
+<title>수행평가 점수 확인 - 배움노트 정리</title>
 <!--
   배움노트 정리 수행평가 — 채점된 내 배움노트 보기 (5~8반)
   반·번호·이름·비밀번호(학생 목차 student.html에서 만든 4자리, 2026-10-19부터 인증번호 대신)를 넣으면
@@ -17,7 +17,7 @@
   .top{background:#1A1D20;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50;}
   .top a{color:#e8eaed;text-decoration:none;background:#2a2e33;border:1px solid #444;border-radius:6px;padding:6px 10px;font-size:16px;}
   .top b{font-size:15px;}
-  .wrap{max-width:900px;margin:0 auto;padding:18px 16px 60px;}
+  .wrap{max-width:720px;margin:0 auto;padding:18px 16px 60px;}
   .gate{max-width:420px;margin:30px auto;background:#fff;border-radius:14px;padding:22px 22px 18px;box-shadow:0 2px 10px rgba(0,0,0,.08);}
   .gate h1{font-size:20px;margin:0 0 6px;}
   .gate p{font-size:13.5px;color:#666;margin:0 0 10px;}
@@ -57,9 +57,10 @@
   .fin .big{font-size:40px;font-weight:bold;color:#1a237e;} .fin .rule{font-size:12.5px;color:#666;margin-top:10px;line-height:1.6;}
   .bnit .ok{color:#43a047;font-weight:bold;min-width:30px;text-align:center;}
 </style>
+<script src="pascore.js"></script>
 </head>
 <body>
-<div class="top"><a href="student.html" title="과제 목록으로">🏠</a><b>📊 배움노트 정리 수행평가 결과 보기</b></div>
+<div id="stickyBar"><a href="student.html" title="과제 목록으로">🏠</a><div id="unitTitleBar"><small>📊 수행평가 점수 확인</small>배움노트 정리</div></div>
 <div class="wrap">
   <div class="gate" id="gate">
     <h1>내 배움노트 보기</h1>
@@ -142,15 +143,19 @@ function show(j, cls, num, name, pin){
   $('gate').style.display = 'none';
   const R = $('result'); R.style.display = '';
   const again = `<button class="again" id="again">다른 학생으로 다시 보기</button>`;
-  const who = `<div class="head"><div class="who">${esc(cls)}반 ${esc(num)}번 <b>${esc(name)}</b></div>${again}</div>`;
+  /* 2026-12-08 공통 틀(pascore.js): 위 금색 점수 카드 = 1~3회 합계 + 나이스 반영(최종 10점) */
+  const whoTxt = `${esc(cls)}반 ${esc(num)}번 ${esc(name)}`;
+  const top = o => `<div style="float:right">${again}</div>` + paScoreHTML(Object.assign({ who: whoTxt, max: 60 }, o));
+  const who = `<div class="pa-score" id="paTop">${top({ score:null, sub:'불러오는 중…' })}</div>`;
   const pane2 = j.closed ? `<div class="box">2회 결과는 지금 볼 수 있는 기간이 아니에요.</div>`
     : j.none ? `<div class="box">2회 채점된 배움노트가 없어요. 선생님께 여쭤봐 주세요.</div>`
     : `<div class="head"><div class="who">2회</div><div class="score">총점 <b>${esc(j.score)}</b>/ ${esc(j.max || 20)}</div></div>
        <p class="tip">${(j.pages || []).length ? '👆 사진을 누르면 크게 볼 수 있어요. ' : ''}채점에 궁금한 점이 있으면 선생님께 말씀드려요.</p>` + pagesHTML(j.pages || []);
   R.innerHTML = who + `<div class="tabs" id="tabs"></div><div id="pane"><div class="box">불러오는 중…</div></div>`;
-  $('again').addEventListener('click', () => { R.style.display = 'none'; R.innerHTML = ''; $('gate').style.display = ''; $('code').value = ''; });
+  R.onclick = e => { if (!e.target.closest('#again')) return; R.style.display = 'none'; R.innerHTML = ''; $('gate').style.display = ''; $('code').value = ''; };   // 점수 카드를 다시 그려도 버튼이 살아 있게
   const panes = { 2: pane2, 1: '<div class="box">불러오는 중…</div>', 3: '<div class="box">불러오는 중…</div>', 4: '<div class="box">불러오는 중…</div>' };
-  let cur = 2;
+  const want = +new URLSearchParams(location.search).get('r') || 0;   // 목차에서 ?r=회차 로 열면 그 탭부터
+  let cur = want >= 1 && want <= 4 ? want : 2;
   const paint = () => {
     $('tabs').innerHTML = [[1,'1회'],[2,'2회'],[3,'3회<small>VII 닮음</small>'],[4,'최종<small>10점</small>']].map(([k, t]) => `<button type="button" class="tb${k === cur ? ' on' : ''}" data-k="${k}">${t}</button>`).join('');
     $('tabs').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { cur = +b.dataset.k; paint(); });
@@ -173,8 +178,10 @@ function show(j, cls, num, name, pin){
       panes[4] = `<div class="fin"><table>${rs.map(([k, v]) => `<tr><td>${k}회</td><td>${v} / 20</td></tr>`).join('')}<tr><td><b>합계</b></td><td>${sum} / ${mx} · 달성률 ${pct}%</td></tr></table>${rs.length < 3 ? '<p class="rule">전학 온 학생이라 본 회차 점수만으로 계산했어요.</p>' : ''}
         <div style="text-align:center;margin-top:14px">최종 점수<br><span class="big">${finalOf(pct)}</span> / 10점</div>
         <div class="rule">90% 이상 10점, 그 아래는 10%마다 1점씩 내려가요. (예: 80% 이상 9점, 70% 이상 8점 …)</div></div>`;
-    } else panes[4] = `<div class="box">${t.closed ? '최종 점수는 3회 결과와 함께 공개돼요.' : '1·2·3회 점수가 모두 있어야 최종 점수를 계산할 수 있어요.'}</div>`;
-    if (!t.closed && t.sc) cur = 3;
+      $('paTop').innerHTML = top({ score: sum, max: mx, neis: finalOf(pct), neisMax: 10, sub: `달성률 ${pct}%` + (rs.length < 3 ? ' · 본 회차만 계산' : '') });
+    } else { $('paTop').innerHTML = top({ score:null, sub: t.closed ? '최종 점수는 3회 결과와 함께 공개돼요.' : '1·2·3회 점수가 모두 있어야 합계를 계산할 수 있어요.' }); }
+    if (!(rs.length === 3 || (sc.tr && rs.length))) panes[4] = `<div class="box">${t.closed ? '최종 점수는 3회 결과와 함께 공개돼요.' : '1·2·3회 점수가 모두 있어야 최종 점수를 계산할 수 있어요.'}</div>`;
+    if (!want && !t.closed && t.sc) cur = 3;
     paint();
   }).catch(() => { panes[1] = panes[3] = panes[4] = '<div class="box">불러오지 못했어요. 잠시 뒤 다시 해 보세요.</div>'; paint(); });
 }

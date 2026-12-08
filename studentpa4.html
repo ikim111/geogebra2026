@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>26. 확률 탐구 글쓰기 ③ 점수 확인하기</title>
+<title>수행평가 점수 확인 - 확률 탐구 글쓰기</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧑‍🎓</text></svg>">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app" crossorigin>
@@ -42,12 +42,13 @@
   .sec{margin-top:12px;} .sec b{display:block;font-size:14px;color:#1a237e;}
   .sec p{margin:4px 0 0;white-space:pre-wrap;word-break:break-word;font-size:14.5px;}
 </style>
+<script src="pascore.js"></script>
 </head>
 <body>
 
 <div id="gateScreen">
   <div class="gate-card">
-    <h1>26. 확률 탐구 글쓰기 ③ 점수 확인하기</h1>
+    <h1>📊 수행평가 점수 확인<br>확률 탐구 글쓰기</h1>
     <div id="gateMsg">불러오는 중…</div>
     <a href="student.html" style="display:inline-block;margin-top:14px;font-weight:bold;color:#1565c0;">← 과제 목록으로</a>
   </div>
@@ -55,8 +56,9 @@
 
 <div id="appScreen">
   <div id="previewBanner">👀 학생 화면 미리보기 모드입니다 (예시 내용이에요)</div>
-  <div id="stickyBar"><a href="student.html" title="과제 목록으로">🏠</a><div id="unitTitleBar">26. 확률 탐구 글쓰기 ③ 점수 확인하기</div></div>
+  <div id="stickyBar"><a href="student.html" title="과제 목록으로">🏠</a><div id="unitTitleBar"><small>📊 수행평가 점수 확인</small>확률 탐구 글쓰기</div></div>
   <div class="wrap">
+    <div class="pa-score" id="paScore"></div>
     <div class="card" id="scoreCard"></div>
     <div class="card ai-line" id="reviewCard" style="display:none;"></div>
     <div class="card" id="reportCard"></div>
@@ -120,13 +122,16 @@ function whyHTML(s, k, j, ck){
   return `<div class="why">${q?`<div class="wq">“${esc(q)}”</div>`:''}${w?`<div class="ww">👉 ${esc(w)}</div>`:''}</div>`;
 }
 function aiCk(s, k){ const ai = s.aiGrade, c = ai ? String(ai[CHECK_KEY[k]]||'') : ''; if(c.length !== CHECK_LABELS[k].length) return ''; return (k==='data' && ai.scores && ai.scores.data===0) ? 'XXX' : c; }
+let PA_WHO = '';
 function paintScore(s){
   const tg = s.teacherGrade || {}, ai = (s.aiGrade && s.aiGrade.scores) || {};
   const items = CRITERIA.map(c=>({ ...c, v: isNum(tg[c.k]) ? tg[c.k] : (isNum(ai[c.k]) ? ai[c.k] : null) }));
-  { const d = s.data || {}; if(!['title','intro','body','concl'].some(f=> typeof d[f]==='string' && d[f].trim())){ $('scoreCard').innerHTML = '<h2>📊 내 점수</h2><div class="muted">제출한 글이 없어서 점수가 없어요. 궁금한 점은 선생님께 물어보세요.</div>'; return; } }   // 미제출(2026-11-16)
-  if(items.every(it=> it.v==null)){ $('scoreCard').innerHTML = '<h2>📊 내 점수</h2><div class="muted">아직 점수가 정해지지 않았어요. 선생님이 채점을 마치면 여기에 보여요.</div>'; return; }
+  { const d = s.data || {}; if(!['title','intro','body','concl'].some(f=> typeof d[f]==='string' && d[f].trim())){ $('paScore').innerHTML = paScoreHTML({ who: PA_WHO, score:null, max:SCORE_MAX, sub:'제출한 글이 없어서 점수가 없어요. 궁금한 점은 선생님께 물어보세요.' }); $('scoreCard').style.display='none'; return; } }   // 미제출(2026-11-16)
+  if(items.every(it=> it.v==null)){ $('paScore').innerHTML = paScoreHTML({ who: PA_WHO, score:null, max:SCORE_MAX, sub:'아직 점수가 정해지지 않았어요. 선생님이 채점을 마치면 여기에 보여요.' }); $('scoreCard').style.display='none'; return; }
   const total = items.reduce((a,it)=> a + (it.v||0), 0);
-  let h = `<h2>📊 내 점수</h2><div><span class="big">${total}</span> / ${SCORE_MAX}점</div><div class="muted">선생님이 확인한 최종 점수예요.</div><div class="ask">🙋 점수가 이상하면 확인하면서 바로 선생님께 물어보세요.</div>`;
+  /* 2026-12-08 공통 틀(pascore.js): 위 금색 점수 카드 + 아래 채점 기준별 세부 */
+  $('paScore').innerHTML = paScoreHTML({ who: PA_WHO, score: total, max: SCORE_MAX, neis: total, neisMax: SCORE_MAX, sub:'선생님이 확인한 최종 점수예요.' });
+  let h = `<div class="pa-sec-h">채점 기준별 점수</div><div class="ask">🙋 점수가 이상하면 확인하면서 바로 선생님께 물어보세요.</div>`;
   items.forEach((it,i)=>{
     const ck = checksOf(s, it.k);
     h += `<div class="item"><h4><span>${i+1}. ${it.name}</span><span>${it.v==null?'-':it.v} / ${it.max}점</span></h4>`
@@ -182,6 +187,7 @@ if(PREVIEW_MODE){
 } else {
   (function init(){
     let p = null; try{ p = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+    if(p && p.classNo && p.name) PA_WHO = esc(p.classNo)+'반 '+esc(p.number||'')+'번 '+esc(p.name);
     if(!(p && p.classNo && p.name)){ $('gateMsg').innerHTML = '⚠️ 반·번호·이름 정보를 찾을 수 없어요.<br>과제 목록에서 먼저 입력해 주세요.'; return; }
     try{
       if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);

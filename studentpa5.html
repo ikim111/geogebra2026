@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>27. 피타고라스 정리 증명 수행평가 점수 확인하기</title>
+<title>수행평가 점수 확인 - 피타고라스 정리 증명</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧑‍🎓</text></svg>">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -42,12 +42,13 @@
   @media(max-width:500px){ .wrap{padding:10px;} .card{padding:12px 10px;} }
   .notice{white-space:pre-wrap;word-break:break-word;font-size:14.5px;}
 </style>
+<script src="pascore.js"></script>
 </head>
 <body>
 
 <div id="gateScreen">
   <div class="gate-card">
-    <h1>27. 피타고라스 정리 증명<br>수행평가 점수 확인하기</h1>
+    <h1>📊 수행평가 점수 확인<br>피타고라스 정리 증명</h1>
     <div id="gateMsg">불러오는 중…</div>
     <div id="pinBox">
       <div style="margin-bottom:8px;">내 답안을 보려면 <b>비밀번호 4자리</b>를 한 번 더 넣어 주세요.</div>
@@ -61,9 +62,9 @@
 
 <div id="appScreen">
   <div id="previewBanner">👀 학생 화면 미리보기 모드입니다 (예시 내용이에요)</div>
-  <div id="stickyBar"><a href="student.html" title="과제 목록으로">🏠</a><div id="unitTitleBar">27. 피타고라스 정리 증명 수행평가 점수 확인하기</div></div>
+  <div id="stickyBar"><a href="student.html" title="과제 목록으로">🏠</a><div id="unitTitleBar"><small>📊 수행평가 점수 확인</small>피타고라스 정리 증명</div></div>
   <div class="wrap">
-    <div class="card" id="scoreCard"></div>
+    <div class="pa-score" id="scoreCard"></div>
     <div class="card" id="scanCard"><h2>📝 내 답안</h2><div id="scanArea" class="muted">불러오는 중…</div></div>
     <div class="card" id="pdfCard" style="display:none;"><h2>📄 채점 기준</h2><div class="muted" style="margin-bottom:8px;">내가 고른 증명을 눌러 내 답안과 비교해 보세요.</div><div class="tabs" id="pdfTabs"></div><div id="pdfArea"></div></div>
     <div class="card" id="noticeCard" style="display:none;"><h2>🙋 이의 신청 안내</h2><div class="notice" id="noticeText"></div></div>
@@ -97,9 +98,10 @@ async function dec(key, box){ return new Uint8Array(await crypto.subtle.decrypt(
 let pages = [], cur = 0, zoom = 1;
 function paintScore(sc, who){
   const v = sc && (sc.final != null && sc.final !== '' ? sc.final : sc.score);
+  /* 2026-12-08 공통 틀(pascore.js): 나이스 반영 = 반올림(4.5 → 5) */
   $('scoreCard').innerHTML = (v == null || v === '')
-    ? '<h2>📊 내 점수</h2><div class="muted">점수가 아직 없어요. 선생님께 물어보세요.</div>'
-    : `<h2>📊 내 점수</h2><div class="muted">${esc(who)}</div><div><span class="big">${esc(v)}</span> / 5점</div><div class="muted">점수가 이상하면 아래 답안과 채점 기준을 보고 선생님께 물어보세요.</div>`;
+    ? paScoreHTML({ who: esc(who||''), score:null, max:5, sub:'점수가 아직 없어요. 선생님께 물어보세요.' })
+    : paScoreHTML({ who: esc(who||''), score: esc(v), max:5, neis: Math.round(+v), neisMax:5, sub:'점수가 이상하면 아래 답안과 채점 기준을 보고 선생님께 물어보세요.' });
 }
 function paintScan(){
   if(!pages.length){ $('scanArea').innerHTML = '<div class="muted">올라온 답안이 없어요. 선생님께 물어보세요.</div>'; return; }
