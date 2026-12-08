@@ -119,6 +119,7 @@
   const params = new URLSearchParams(location.search);
   if(params.get('from')!=='mgmt') return;
   const classNo = (params.get('classNo')||'').trim();
+  { const sm = document.querySelector('#unitTitleBar small'); if(sm) sm.textContent = '📊 수행평가 점수 확인 · 교사'; }   // 2026-12-08 교사 목차에서 열면 머리 문구
   const home = document.querySelector('.titlebar .homeBtn');
   if(!home) return;
   home.href = 'mgmt-9x3k7f2p.html' + (classNo ? '?classNo=' + encodeURIComponent(classNo) : '');

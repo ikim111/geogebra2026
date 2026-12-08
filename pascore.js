@@ -13,6 +13,8 @@
   .pa-score .pa-big b{font-size:40px;color:#1a237e;line-height:1.15;} .pa-score .pa-big small{font-size:18px;color:#555;}
   .pa-score .pa-neis{margin-top:6px;font-size:14.5px;border-top:1px dashed #ddd;padding-top:6px;} .pa-score .pa-neis b{color:#2e7d32;font-size:18px;}
   .pa-score .pa-sub{font-size:13px;color:#666;margin-top:6px;}
+  .pa-th{flex:1;font-weight:bold;font-size:17px;line-height:1.3;margin:0;color:#fff;text-align:left;} .pa-th small{display:block;font-size:12px;font-weight:normal;opacity:.85;}
+  .pa-home{flex:0 0 auto;font-size:16px;text-decoration:none;color:#fff;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:6px 10px;}
   .pa-sec-h{font-weight:bold;color:#1a237e;font-size:15px;margin:0 0 8px;}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   window.paScoreHTML = function(o){

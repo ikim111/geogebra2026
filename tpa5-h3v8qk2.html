@@ -43,9 +43,10 @@
   #loginScreen{min-height:70vh;display:flex;align-items:center;justify-content:center;}
   #appScreen{display:none;}
 </style>
+<script src="pascore.js"></script>
 </head>
 <body>
-<header><h1>27. 피타고라스 정리 증명 수행평가 점수 확인 · 교사</h1><a href="mgmt-9x3k7f2p.html">← 교사 목차</a></header>
+<header><a class="pa-home" href="mgmt-9x3k7f2p.html" title="교사 목차로">🏠</a><h1 class="pa-th"><small>📊 수행평가 점수 확인 · 교사</small>피타고라스 정리 증명</h1><a href="mgmt-9x3k7f2p.html">← 교사 목차</a></header>
 
 <div id="loginScreen"><div class="card" style="max-width:380px;width:100%;">
   <h2>🔐 관리 비밀번호</h2>
@@ -117,7 +118,7 @@ const NS = new URLSearchParams(location.search).get('ns') === 'bn3' ? 'bn3' : 'p
 const ROOT = 'rooms/__' + NS, UNIT_NO = 27, CLASSES = ['5','6','7','8'], MAXSC = NS === 'bn3' ? 20 : 5;
 if(NS === 'bn3'){
   document.title = '배움노트 3회 결과 올리기 (교사)';
-  document.querySelector('header h1').textContent = '📊 배움노트 정리 수행평가 3회 결과 올리기 · 교사';
+  document.querySelector('header h1').innerHTML = '<small>📊 수행평가 점수 확인 · 교사</small>배움노트 정리 (1회·3회)';   // 2026-12-08 교사 화면 머리 통일
   document.querySelector('#drop').innerHTML = '여기에 <b>학번_쪽.jpg</b>(예: 20601_1.jpg, 20601_2.jpg) 여러 개와 <b>scores.csv</b>(학번,점수,항목,1회,전학)를 끌어다 놓거나, 눌러서 고르세요.<br><span class="muted">이 컴퓨터에서 학생마다 잠근 뒤 저장해요. 학생은 배움노트 결과 보기의 [3회]·[최종]에서 봐요.</span>';
   document.querySelector('#pdfState').closest('.card').style.display = 'none';
   document.querySelectorAll('thead th')[2].textContent = '1회 총점';
