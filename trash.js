@@ -1,4 +1,4 @@
-/* 🗑 2026-10-29 휴지통 — 학생 기록을 지우기 전에 rooms/__trash/items 에 통째로 보관한다(7일 동안 되살리기 가능).
+/* 🗑 2026-10-29 휴지통 — 학생 기록을 지우기 전에 rooms/__trash/items 에 통째로 보관한다(2026-12-08 선생님 결정: 기한 없이 보관, 자동으로 지우지 않음).
    (2반 7번 1부 기록을 지운 뒤 되살릴 방법이 없었던 일을 계기로 만듦)
    보관 형식: {ts, why, cls, who:[학생 키…], page, entries:[{p:'rooms/…/students/키', v:값}], restoredAt?}
    - 교사 대시보드: trashSave(studentsRef, keys|null, why, extra)  — keys가 null이면 그 반 학생 전체(반 초기화), extra는 함께 지울 반 칸 이름들
@@ -6,7 +6,6 @@
    - 학생 관리(mgmt): trashSaveEntries(entries, why, cls, who)
    - 되살리기·목록은 mgmt 학생 관리 창의 '휴지통' 칸에서 한다. 보관에 실패하면 지우지 않는다. */
 (function(){
-  const KEEP_DAYS = 7;
   const ref = () => firebase.database().ref('rooms/__trash/items');
   async function saveEntries(entries, why, cls, who){
     entries = (entries || []).filter(e=> e && e.p && e.v != null);
@@ -28,12 +27,9 @@
     }
     return saveEntries(entries, why, cls, who);
   };
-  /* 목록(최근 7일) — 오래된 것은 지운다 */
+  /* 목록(전부) — 2026-12-08부터 오래된 것도 지우지 않는다(외심내심 기록 유실 뒤 선생님 결정) */
   window.trashList = async function(){
-    const cut = Date.now() - KEEP_DAYS*86400000;
-    const old = (await ref().orderByChild('ts').endAt(cut).once('value')).val() || {};
-    Object.keys(old).forEach(id=> ref().child(id).remove().catch(()=>{}));
-    const v = (await ref().orderByChild('ts').startAt(cut).once('value')).val() || {};
+    const v = (await ref().once('value')).val() || {};
     return Object.keys(v).map(id=> Object.assign({ id }, v[id])).sort((a,b)=> b.ts - a.ts);
   };
   /* 되살리기 — 지금 비어 있는 자리만 채운다(그 사이 새로 쓴 기록은 덮어쓰지 않음). overwrite면 덮어쓴다 */
