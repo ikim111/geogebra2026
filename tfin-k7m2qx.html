@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>28. 2학기 수행평가 최종 점수 (교사)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧑‍🏫</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f6f8;margin:0;color:#222;line-height:1.55;}
+  header{background:#1a237e;color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  header h1{font-size:17px;margin:0;flex:1;}
+  header a{color:#fff;font-size:13.5px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 12px;}
+  .wrap{max-width:900px;margin:0 auto;padding:16px;}
+  .card{background:#fff;border:1px solid #e3e6ea;border-left:5px solid #f9a825;border-radius:12px;padding:14px 18px;margin-bottom:14px;}
+  .card h2{font-size:16px;margin:0 0 8px;}
+  .muted{color:#777;font-size:13px;}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .btn{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;padding:6px 14px;min-height:44px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:bold;}
+  .btn.main{background:#1565c0;color:#fff;}
+  .btn.ok{border-color:#2e7d32;background:#2e7d32;color:#fff;}
+  .btn.del{border-color:#c62828;color:#c62828;}
+  .btn:disabled{border:2px dashed #bbb;color:#999;background:#fff;cursor:default;}
+  .pill{display:inline-block;border-radius:14px;padding:4px 12px;font-size:13px;font-weight:bold;color:#fff;}
+  input[type=password],input[type=text],input[type=number],textarea,select{font-family:inherit;font-size:14px;border:1px solid #ccc;border-radius:8px;padding:8px;}
+  textarea{width:100%;min-height:70px;}
+  #drop{border:2px dashed #1565c0;border-radius:10px;padding:18px;text-align:center;color:#1565c0;background:#fff;cursor:pointer;}
+  #drop.over{background:#e3f2fd;}
+  #upLog{margin-top:8px;font-size:13.5px;white-space:pre-wrap;}
+  .warn{color:#e65100;font-weight:bold;} .good{color:#2e7d32;font-weight:bold;}
+  table{width:100%;border-collapse:collapse;font-size:14px;}
+  th,td{border:1px solid #e0e0e0;padding:6px;text-align:center;}
+  th{background:#f5f5f5;}
+  td .btn{min-height:36px;padding:3px 10px;font-size:13px;}
+  #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:900;align-items:flex-start;justify-content:center;padding:20px;overflow:auto;}
+  #modalBox{background:#fff;border-radius:12px;padding:16px 18px;max-width:760px;width:100%;}
+  #modalBox img{width:100%;border:1px solid #ddd;border-radius:6px;margin-top:8px;}
+  #loginScreen{min-height:70vh;display:flex;align-items:center;justify-content:center;}
+  #appScreen{display:none;}
+  td input{width:56px;text-align:center;padding:4px;}
+  td.none input{border:2px solid #ef6c00;}
+  td.tot{font-weight:bold;color:#1a237e;}
+  .tblwrap{overflow:auto;}
+</style>
+<script src="pascore.js"></script>
+</head>
+<body>
+<header><a class="pa-home" href="mgmt-9x3k7f2p.html" title="교사 목차로">🏠</a><h1 class="pa-th"><small>📊 수행평가 점수 확인 · 교사</small>2학기 수행평가 최종 점수</h1><a href="mgmt-9x3k7f2p.html">← 교사 목차</a></header>
+
+<div id="loginScreen"><div class="card" style="max-width:380px;width:100%;">
+  <h2>🔐 관리 비밀번호</h2>
+  <div class="muted" style="margin-bottom:8px;">배움노트 채점본 올리기와 같은 비밀번호예요.</div>
+  <div class="row"><input type="password" id="adminIn" style="flex:1;" autocomplete="off"><button class="btn ok" id="loginBtn">확인</button></div>
+  <div id="loginMsg" class="warn" style="margin-top:6px;"></div>
+</div></div>
+
+<div id="appScreen"><div class="wrap">
+  <div class="card">
+    <h2>공개 상태</h2>
+    <div class="row"><span id="openPill" class="pill" style="background:#999">확인 중</span>
+      <button class="btn del" id="closeBtn">닫기</button><button class="btn ok" id="openBtn">공개하기</button></div>
+    <div class="muted" style="margin-top:6px;">공개하기 = 5~8반 학생 목차에 「최종 점수」 카드가 열리고, 서버가 본인 확인한 학생에게만 자기 점수를 보여 줘요.</div>
+    <div style="margin-top:10px;"><b style="font-size:14px;">🙋 안내 (학생 화면 맨 아래)</b>
+      <textarea id="noticeIn" placeholder="예) 점수가 이상하면 12월 ○일까지 수학 선생님께 말해 주세요."></textarea>
+      <div class="row" style="justify-content:flex-end;"><button class="btn" id="noticeBtn">안내 저장</button></div></div>
+  </div>
+
+  <div class="card">
+    <h2>점수 모으기 → 확인 → 저장</h2>
+    <div class="muted">사이트에 있는 네 평가의 <b>나이스 반영 점수</b>를 모아요: 배움노트(1~3회 달성률 → 10점) · 외심·내심(20점 → 반으로 나눠 반올림, 10점) · 확률 글쓰기(15점) · 피타고라스(반올림, 5점).
+      빈칸(주황)은 사이트에 점수가 없는 칸이에요. 칸을 고칠 수 있고, <b>[이 반 저장]</b>을 눌러야 학생에게 보여요.</div>
+    <div class="row" style="margin-top:10px;"><select id="clsSel"><option value="5">5반</option><option value="6">6반</option><option value="7">7반</option><option value="8">8반</option></select>
+      <button class="btn main" id="gatherBtn">🔄 이 반 점수 모으기</button><button class="btn ok" id="saveBtn" disabled>💾 이 반 저장</button>
+      <span id="msg" class="muted"></span></div>
+    <div class="tblwrap" style="margin-top:10px;"><table><thead><tr><th>학번</th><th>이름</th><th>배움노트<br><small>/10</small></th><th>외심·내심<br><small>/10</small></th><th>확률 글쓰기<br><small>/15</small></th><th>피타고라스<br><small>/5</small></th><th>합계<br><small>/40</small></th><th>저장된 값</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  </div>
+</div></div>
+<iframe id="pa1Frame" src="resultpa1.html" style="display:none" title="외심·내심 점수 계산"></iframe>
+
+<script>
+/* ============================================================
+   28. 2학기 수행평가 최종 점수 — 교사 화면 (2026-12-09 선생님 요청, 시안 승인)
+   [점수 모으기]: 사이트에 있는 점수를 이 컴퓨터에서 모은다.
+     배움노트 = 1회·3회(rooms/__bn3, 잠김) + 2회(api/bn-view) → 세 회 합계 달성률 → 90% 이상 10점, 10%마다 1점↓(전학생 tr은 본 회차만)
+     외심·내심 = rooms/{반}__assess_pa1 → resultpa1의 computeStudentTotalScore(학생 화면과 같은 계산) → 반으로 나눠 반올림
+     확률 글쓰기 = rooms/{반}__prob33 → 선생님 점수(teacherGrade)가 먼저, 없으면 AI 점수(studentpa4와 같음)
+     피타고라스 = rooms/__pa5(잠김) → 반올림
+   [저장]: 학생마다 열쇠로 잠가 rooms/__fin/meta/{학번} = {s:잠긴 {bn,bnPct,oc,pr,py,total}, at}. 이름은 넣지 않는다.
+   공개/닫기는 api/pa5(ns:'fin')의 서버 서명값 + 5~8반 목차 카드(units/28). AI는 쓰지 않는다.
+   ============================================================ */
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
+const UNIT_NO = 28, CLASSES = ['5','6','7','8'];
+const COLS = [['bn',10],['oc',10],['pr',15],['py',5]];
+const PR_KEYS = ['question','data','analysis','logic'];
+const $ = id => document.getElementById(id);
+const esc = t => String(t==null?'':t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sanitize = s => String(s||'').trim().replace(/[.#$\[\]\/\s]+/g,'_').slice(0,30) || 'x';
+const u8b64 = u => { let s = ''; for(let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const b64u8 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+const isNum = v => typeof v === 'number' && isFinite(v);
+const finalOf = pct => pct >= 90 ? 10 : Math.max(0, Math.floor(pct / 10) + 1);   // bnview.html과 같은 기준
+let ADMIN = '', db = null, control = { open:false, notice:'' }, rows = [];
+const keyCache = { pa5:{}, bn3:{}, fin:{} };
+
+async function api(body, ns){
+  const r = await fetch('/api/pa5', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ ...body, ns: ns || 'fin', admin: ADMIN }) });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(j.error || ('오류 ' + r.status));
+  return j;
+}
+async function keysFor(ids, ns){
+  const kc = keyCache[ns], need = ids.filter(id => !kc[id]);
+  for(let i = 0; i < need.length; i += 150){
+    const j = await api({ action:'keys', ids: need.slice(i, i + 150) }, ns);
+    for(const [id, k] of Object.entries(j.keys || {})) kc[id] = await crypto.subtle.importKey('raw', b64u8(k), 'AES-GCM', false, ['encrypt','decrypt']);
+  }
+  return ids.map(id => kc[id]);
+}
+async function enc(key, u8){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, u8)); return { iv: u8b64(iv), ct: u8b64(ct) }; }
+async function dec(key, box){ return new Uint8Array(await crypto.subtle.decrypt({ name:'AES-GCM', iv: b64u8(box.iv) }, key, b64u8(box.ct))); }
+const encJSON = (key, o) => enc(key, new TextEncoder().encode(JSON.stringify(o)));
+const decJSON = async (key, box) => JSON.parse(new TextDecoder().decode(await dec(key, box)));
+async function readLocked(ns, ids){
+  const keys = await keysFor(ids, ns), all = (await db.ref('rooms/__' + ns + '/meta').once('value')).val() || {}, out = {};
+  for(let i = 0; i < ids.length; i++){ const m = all[ids[i]]; if(m && m.s){ try{ out[ids[i]] = await decJSON(keys[i], m.s); }catch(e){} } }
+  return out;
+}
+
+function paintControl(){
+  const o = !!control.open;
+  $('openPill').textContent = o ? '● 지금 공개 중' : '● 닫힘'; $('openPill').style.background = o ? '#2e7d32' : '#757575';
+  $('openBtn').disabled = o; $('closeBtn').disabled = !o;
+  if(document.activeElement !== $('noticeIn')) $('noticeIn').value = control.notice || '';
+}
+async function setControl(open){
+  const j = await api({ action:'control', open, notice: $('noticeIn').value });
+  control = j.control;
+  await Promise.all(CLASSES.map(c => db.ref('rooms/' + c + '__access/units/' + UNIT_NO).set(open))).catch(() => alert('학생 목차 카드 열기/잠그기는 교사 목차에서 직접 해 주세요.'));
+  paintControl();
+}
+$('openBtn').onclick = () => setControl(true).catch(e => alert(e.message));
+$('closeBtn').onclick = () => setControl(false).catch(e => alert(e.message));
+$('noticeBtn').onclick = () => setControl(!!control.open).then(() => alert('저장했어요.')).catch(e => alert(e.message));
+
+function prScore(s){
+  const d = s && s.data || {};
+  if(!['title','intro','body','concl'].some(f => typeof d[f] === 'string' && d[f].trim())) return null;
+  const tg = s.teacherGrade || {}, ai = (s.aiGrade && s.aiGrade.scores) || {};
+  const v = PR_KEYS.map(k => isNum(tg[k]) ? tg[k] : (isNum(ai[k]) ? ai[k] : null));
+  return v.every(x => x == null) ? null : v.reduce((a, x) => a + (x || 0), 0);
+}
+const totalOf = r => COLS.reduce((a, [k]) => a + (isNum(r[k]) ? r[k] : 0), 0);
+
+async function gather(){
+  const c = $('clsSel').value;
+  $('gatherBtn').disabled = true; $('saveBtn').disabled = true; $('msg').textContent = '모으는 중…';
+  try{
+    const ids = Array.from({ length: 35 }, (_, i) => '2' + c.padStart(2, '0') + String(i + 1).padStart(2, '0'));
+    const [pa1, prob, bnv, pa5, bn3, fin] = await Promise.all([
+      db.ref('rooms/' + c + '__assess_pa1/students').once('value').then(s => s.val() || {}),
+      db.ref('rooms/' + c + '__prob33/students').once('value').then(s => s.val() || {}),
+      fetch('/api/bn-view', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ cls: c, admin: '', view: true }) }).then(r => r.json()).catch(() => ({})),
+      readLocked('pa5', ids), readLocked('bn3', ids), readLocked('fin', ids) ]);
+    const fr = $('pa1Frame').contentWindow, calc = fr && fr.computeStudentTotalScore;
+    if(typeof calc !== 'function') throw new Error('외심·내심 계산을 불러오지 못했어요. 새로고침 뒤 다시 해 보세요.');
+    const byNo = {}, nameOf = {};
+    const put = (src, k) => { const n = parseInt(String(k).split('_')[0], 10); if(!n) return null; nameOf[n] = nameOf[n] || String(k).split('_').slice(1).join(' '); return n; };
+    Object.keys(pa1).forEach(k => { const n = put('pa1', k); if(n) (byNo[n] = byNo[n] || {}).pa1 = pa1[k]; });
+    Object.keys(prob).forEach(k => { const n = put('prob', k); if(n) (byNo[n] = byNo[n] || {}).prob = prob[k]; });
+    const r2map = (bnv.map && bnv.map.students) || {};
+    rows = [];
+    ids.forEach((id, i) => {
+      const n = i + 1, src = byNo[n] || {}, b3 = bn3[id] || {}, p5 = pa5[id], m2 = r2map[n] || r2map[String(n).padStart(2, '0')], r2 = m2 && isFinite(+m2.score) ? +m2.score : null;
+      if(!src.pa1 && !src.prob && !bn3[id] && !p5 && r2 == null && !fin[id]) return;
+      const rs = [b3.r1, r2, b3.score].filter(v => v != null && isFinite(+v)).map(Number);
+      let bn = null, bnPct = null;
+      if(rs.length === 3 || (b3.tr && rs.length)){ bnPct = Math.round(rs.reduce((a, v) => a + v, 0) / (20 * rs.length) * 1000) / 10; bn = finalOf(bnPct); }
+      let oc = null; if(src.pa1){ try{ oc = Math.round(calc(src.pa1).score / 2); }catch(e){} }
+      const pv = p5 && (p5.final != null && p5.final !== '' ? p5.final : p5.score);
+      const py = pv != null && pv !== '' && isFinite(+pv) ? Math.round(+pv) : null;
+      rows.push({ id, n, name: nameOf[n] || '', bn, bnPct, oc, pr: src.prob ? prScore(src.prob) : null, py, saved: fin[id] || null });
+    });
+    paint();
+    $('msg').textContent = rows.length + '명 모았어요. 주황 칸을 확인한 뒤 [이 반 저장]을 눌러 주세요.';
+    $('saveBtn').disabled = !rows.length;
+  }catch(e){ $('msg').textContent = '모으지 못했어요: ' + e.message; }
+  $('gatherBtn').disabled = false;
+}
+function paint(){
+  $('tbody').innerHTML = rows.map((r, i) => `<tr><td>${r.id}</td><td>${esc(r.name)}</td>` + COLS.map(([k, mx]) =>
+      `<td class="${isNum(r[k]) ? '' : 'none'}"><input type="number" min="0" max="${mx}" step="1" data-i="${i}" data-k="${k}" value="${isNum(r[k]) ? r[k] : ''}" title="${k === 'bn' && r.bnPct != null ? '달성률 ' + r.bnPct + '%' : ''}"></td>`).join('')
+    + `<td class="tot">${totalOf(r)}</td><td class="muted">${r.saved ? r.saved.total + '점' : '—'}</td></tr>`).join('');
+  $('tbody').querySelectorAll('input').forEach(inp => inp.oninput = () => {
+    const r = rows[+inp.dataset.i], v = inp.value.trim(), mx = COLS.find(c => c[0] === inp.dataset.k)[1];
+    r[inp.dataset.k] = v === '' ? null : Math.max(0, Math.min(mx, Number(v)));
+    inp.parentElement.className = isNum(r[inp.dataset.k]) ? '' : 'none';
+    inp.closest('tr').querySelector('.tot').textContent = totalOf(r);
+  });
+}
+async function save(){
+  if(!rows.length) return;
+  const empty = rows.filter(r => COLS.some(([k]) => !isNum(r[k]))).length;
+  if(empty && !confirm('빈칸이 있는 학생이 ' + empty + '명 있어요. 빈칸은 학생 화면에 "점수 없음"으로 보여요. 저장할까요?')) return;
+  $('saveBtn').disabled = true; $('msg').textContent = '저장 중…';
+  try{
+    const keys = await keysFor(rows.map(r => r.id), 'fin');
+    for(let i = 0; i < rows.length; i++){
+      const r = rows[i], sc = { bn: r.bn, bnPct: r.bnPct, oc: r.oc, pr: r.pr, py: r.py, total: totalOf(r) };
+      await db.ref('rooms/__fin/meta/' + r.id).set({ s: await encJSON(keys[i], sc), at: firebase.database.ServerValue.TIMESTAMP });
+      r.saved = sc;
+    }
+    paint(); $('msg').textContent = rows.length + '명 저장했어요.';
+  }catch(e){ $('msg').textContent = '저장하지 못했어요: ' + e.message; }
+  $('saveBtn').disabled = false;
+}
+$('gatherBtn').onclick = gather;
+$('saveBtn').onclick = save;
+$('clsSel').onchange = () => { rows = []; $('tbody').innerHTML = ''; $('saveBtn').disabled = true; $('msg').textContent = ''; };
+
+async function login(){
+  ADMIN = $('adminIn').value.trim(); if(!ADMIN) return;
+  $('loginBtn').disabled = true; $('loginMsg').textContent = '';
+  try{
+    const j = await api({ action:'status' });
+    control = j.control || control;
+    if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    await firebase.auth().signInAnonymously(); db = firebase.database();
+    $('loginScreen').style.display = 'none'; $('appScreen').style.display = 'block'; $('adminIn').value = '';
+    paintControl();
+  }catch(e){ ADMIN = ''; $('loginMsg').textContent = e.message; $('loginBtn').disabled = false; }
+}
+$('loginBtn').onclick = login;
+$('adminIn').addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
+</script>
+</body>
+</html>

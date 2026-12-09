@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>수행평가 점수 확인 - 2학기 최종 점수</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧑‍🎓</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f6f8;margin:0;color:#222;line-height:1.6;}
+  #stickyBar{position:sticky;top:0;z-index:400;background:#1A1D20;border-bottom:1px solid #000;padding:8px 16px 10px;display:flex;gap:10px;align-items:center;}
+  #unitTitleBar{flex:1;font-size:13.5px;font-weight:bold;color:#fff;background:#1a237e;border-radius:8px;padding:7px 14px;text-align:center;}
+  #stickyBar a{flex:0 0 auto;font-size:16px;text-decoration:none;color:#e8eaed;background:#2a2e33;border:1px solid #444;border-radius:6px;padding:6px 10px;}
+  #previewBanner{display:none;text-align:center;font-size:12.5px;font-weight:bold;color:#0052a3;background:#e8f0fe;border-bottom:1px solid #b3d1ff;padding:8px;}
+  .wrap{max-width:720px;margin:0 auto;padding:16px 16px 30px;}
+  #gateScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1a237e;padding:20px;}
+  .gate-card{background:#fff;border-radius:14px;padding:26px 22px;max-width:380px;width:100%;box-shadow:0 4px 24px rgba(0,0,0,.25);text-align:center;font-size:14px;}
+  .gate-card h1{font-size:18px;margin:0 0 12px;color:#1a237e;}
+  #pinBox{display:none;margin-top:6px;}
+  #pinIn{font-size:24px;letter-spacing:10px;text-align:center;width:160px;padding:8px;border:2px solid #c5cae9;border-radius:10px;font-family:inherit;}
+  #pinMsg{min-height:22px;margin-top:8px;color:#c62828;font-size:13.5px;}
+  #appScreen{display:none;}
+  .card{background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .card h2{font-size:17px;margin:0 0 6px;}
+  .muted{color:#777;font-size:13px;}
+  .big{font-size:36px;font-weight:bold;color:#1a237e;}
+  .btn{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:bold;}
+  .btn.on{background:#1565c0;color:#fff;}
+  .btn.ok{border-color:#2e7d32;background:#2e7d32;color:#fff;}
+  .btn:disabled{border:2px dashed #bbb;color:#999;background:#fff;cursor:default;}
+  .pages{display:flex;gap:8px;margin:0 0 10px;}
+  #scanBox{border:1px solid #ddd;border-radius:8px;background:#fafafa;overflow:auto;max-height:80vh;touch-action:pan-x pan-y pinch-zoom;}
+  #scanBox img{display:block;width:100%;height:auto;}
+  .zoom{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;}
+  .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px;}
+  .tabs .btn{padding:8px 2px;}
+  .pbox{border:1px solid #ddd;border-radius:8px;overflow:auto;background:#fff;touch-action:pan-x pan-y pinch-zoom;}
+  .pbox img{display:block;width:100%;height:auto;}
+  @media(max-width:500px){ .wrap{padding:10px;} .card{padding:12px 10px;} }
+  .notice{white-space:pre-wrap;word-break:break-word;font-size:14.5px;}
+  .lst .rw{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #eee;min-height:44px;}
+  .lst .rw:first-child{border-top:0;}
+  .lst .nm{flex:1;font-size:15px;} .lst .nm small{display:block;color:#777;font-size:12px;}
+  .lst .pt{font-weight:bold;font-size:18px;color:#2e7d32;white-space:nowrap;} .lst .pt small{color:#777;font-size:13px;font-weight:normal;}
+  .lst .no{color:#e65100;font-size:13px;font-weight:bold;border:1px solid #ffb74d;border-radius:6px;padding:2px 8px;white-space:nowrap;}
+  .lst a.btn{text-decoration:none;display:inline-flex;align-items:center;font-size:13px;padding:6px 10px;}
+</style>
+<script src="pascore.js"></script>
+</head>
+<body>
+<div id="gateScreen">
+  <div class="gate-card">
+    <h1>📊 수행평가 점수 확인<br>2학기 최종 점수</h1>
+    <div id="gateMsg">불러오는 중…</div>
+    <div id="pinBox">
+      <div style="margin-bottom:8px;">내 점수를 보려면 <b>비밀번호 4자리</b>를 한 번 더 넣어 주세요.</div>
+      <input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="비밀번호 4자리">
+      <div id="pinMsg"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px;"><button type="button" class="btn ok" id="pinGo">확인</button></div>
+    </div>
+    <a href="student.html" style="display:inline-block;margin-top:14px;font-weight:bold;color:#1565c0;">← 과제 목록으로</a>
+  </div>
+</div>
+
+<div id="appScreen">
+  <div id="previewBanner">👀 학생 화면 미리보기 모드입니다 (예시 점수예요)</div>
+  <div id="stickyBar"><a href="student.html" title="과제 목록으로">🏠</a><div id="unitTitleBar"><small>📊 수행평가 점수 확인</small>2학기 수행평가 최종 점수</div></div>
+  <div class="wrap">
+    <div class="pa-score" id="scoreCard"></div>
+    <div class="card"><div class="pa-sec-h">평가별 점수</div><div class="lst" id="lst"></div></div>
+    <div class="muted" style="padding:0 4px 12px;">점수가 이상하면 [자세히]에서 채점 내용을 보고 선생님께 말해 주세요.</div>
+    <div class="card" id="noticeCard" style="display:none;"><h2>🙋 안내</h2><div class="notice" id="noticeText"></div></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   28. 2학기 수행평가 최종 점수 (2026-12-09 선생님 요청, 시안 승인)
+   선생님이 교사 화면(tfin-k7m2qx)에서 모아 확정한 나이스 반영 점수를 보여 준다(배움노트 10·외심·내심 10·확률 15·피타고라스 5 = 40).
+   반·번호·이름 + 비밀번호(4자리)를 서버(api/pa5, ns:'fin')가 확인하면 내 열쇠만 받아 rooms/__fin/meta/{학번}을 푼다.
+   선생님이 닫으면 서버가 열쇠를 주지 않는다. AI는 쓰지 않는다. 아무것도 저장하지 않는다.
+   ============================================================ */
+const PREVIEW_MODE = new URLSearchParams(location.search).get('preview') === '1';
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
+const ROOT = 'rooms/__fin';
+const LIST = [ { k:'bn', name:'배움노트 정리', max:10, href:'bnview.html?r=4', sub: sc => sc.bnPct != null ? '1~3회 달성률 ' + sc.bnPct + '%' : '' },
+               { k:'oc', name:'외심·내심 문제해결력', max:10, href:'resultpa1.html', sub: () => '20점 만점 점수를 반으로 나눠 반올림' },
+               { k:'pr', name:'확률 탐구 글쓰기', max:15, href:'studentpa4.html', sub: () => '' },
+               { k:'py', name:'피타고라스 정리 증명', max:5, href:'studentpa5.html', sub: () => '' } ];
+const $ = id => document.getElementById(id);
+const esc = t => String(t==null?'':t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const b64u8 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+const has = v => v != null && v !== '' && isFinite(+v);
+async function importKey(b64){ return crypto.subtle.importKey('raw', b64u8(b64), 'AES-GCM', false, ['decrypt']); }
+async function dec(key, box){ return new Uint8Array(await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64u8(box.iv) }, key, b64u8(box.ct))); }
+
+function paint(sc, who){
+  if(!sc){
+    $('scoreCard').innerHTML = paScoreHTML({ who: esc(who), score:null, max:40, sub:'아직 최종 점수가 없어요. 선생님께 물어보세요.' });
+    $('lst').innerHTML = '<div class="muted">선생님이 점수를 정리하면 여기에 보여요.</div>'; return;
+  }
+  const miss = LIST.filter(it => !has(sc[it.k]));
+  $('scoreCard').innerHTML = paScoreHTML({ who: esc(who), score: esc(sc.total), max:40,
+    sub: miss.length ? '⚠ 점수가 없는 평가 ' + miss.length + '개는 빼고 더한 점수예요. 선생님께 물어보세요.' : '네 평가의 나이스 반영 점수를 더한 점수예요.' }).replace('내 점수', '나이스 반영 합계');
+  $('lst').innerHTML = LIST.map(it => {
+    const v = sc[it.k], sub = it.sub(sc);
+    return `<div class="rw"><div class="nm">${esc(it.name)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>`
+      + (has(v) ? `<span class="pt">${esc(v)} <small>/ ${it.max}</small></span>` : '<span class="no">점수 없음</span>')
+      + `<a class="btn" href="${it.href}">자세히</a></div>`; }).join('');
+}
+function paintNotice(t){ if(t && String(t).trim()){ $('noticeText').textContent = t; $('noticeCard').style.display = 'block'; } }
+function showApp(){ $('gateScreen').style.display = 'none'; $('appScreen').style.display = 'block'; }
+
+if(PREVIEW_MODE){
+  $('previewBanner').style.display = 'block'; showApp();
+  paint({ bn:10, bnPct:92, oc:8, pr:13, py:5, total:36 }, '(예시) 5반 1번');
+  paintNotice('(예시) 점수가 이상하면 12월 ○일까지 수학 선생님께 말해 주세요.');
+} else {
+  (function init(){
+    let p = null; try{ p = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+    if(!(p && p.classNo && p.number && p.name)){ $('gateMsg').innerHTML = '⚠️ 반·번호·이름 정보를 찾을 수 없어요.<br>과제 목록에서 먼저 입력해 주세요.'; return; }
+    $('gateMsg').innerHTML = `<b>${esc(p.classNo)}반 ${esc(p.number)}번 ${esc(p.name)}</b>`;
+    $('pinBox').style.display = 'block'; $('pinIn').focus();
+    const go = async () => {
+      const pin = $('pinIn').value.trim();
+      if(!/^\d{4}$/.test(pin)){ $('pinMsg').textContent = '숫자 4자리를 넣어 주세요.'; return; }
+      $('pinGo').disabled = true; $('pinMsg').textContent = '';
+      try{
+        const r = await fetch('/api/pa5', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ ns:'fin', action:'student', classNo:p.classNo, number:p.number, name:p.name, pin }) });
+        const j = await r.json().catch(() => ({}));
+        if(!r.ok){
+          $('pinMsg').textContent = j.error || '확인하지 못했어요.';
+          if(j.closed){ $('pinBox').style.display = 'none'; $('gateMsg').innerHTML = '🔒 지금은 점수 확인 기간이 아니에요.'; }
+          $('pinGo').disabled = false; $('pinIn').value = ''; return;
+        }
+        $('pinIn').value = '';
+        const key = await importKey(j.key);
+        showApp(); paintNotice(j.notice);
+        if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        await firebase.auth().signInAnonymously();
+        const meta = (await firebase.database().ref(ROOT + '/meta/' + j.id).once('value')).val();
+        let sc = null;
+        if(meta && meta.s){ try{ sc = JSON.parse(new TextDecoder().decode(await dec(key, meta.s))); }catch(e){} }
+        paint(sc, `${p.classNo}반 ${p.number}번`);
+      }catch(e){ $('pinMsg').textContent = '연결하지 못했어요. 잠시 뒤 다시 해 보세요.'; $('pinGo').disabled = false; }
+    };
+    $('pinGo').onclick = go;
+    $('pinIn').addEventListener('keydown', e => { if(e.key === 'Enter') go(); });
+  })();
+}
+</script>
+<script src="sdash.js"></script>
+</body>
+</html>

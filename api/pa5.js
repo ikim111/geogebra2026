@@ -21,7 +21,7 @@ function master() {
   const o = (process.env.OPENAI_API_KEY || '').trim();
   return o ? 'pa5o|' + o : '';
 }
-const NS = ['pa5', 'bn3'];
+const NS = ['pa5', 'bn3', 'fin'];   // 2026-12-09 fin = 2학기 수행평가 최종 점수(studentfin ↔ tfin)
 const keyOf = (id, ns) => crypto.createHmac('sha256', master()).update((ns === 'pa5' ? 'pa5' : ns) + '|key|' + id).digest('base64');
 const sign = (obj, ns) => crypto.createHmac('sha256', master()).update((ns === 'pa5' ? 'pa5' : ns) + '|ctl|' + JSON.stringify(obj)).digest('hex');
 const sanitize = s => String(s || '').trim().replace(/[.#$\[\]\/\s]+/g, '_') || 'x';
