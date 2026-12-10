@@ -41,8 +41,11 @@ async function dbPut(path, v) { const r = await fetch(DB + '/' + path + '.json?a
 
 async function control(ns) {
   const c = await dbGet('rooms/__' + ns + '/control').catch(() => null);
-  if (!c || !c.v || c.sig !== sign(c.v, ns)) return { open: false, notice: '' };
-  return c.v;
+  if (!c || !c.v) return { open: false, notice: '' };
+  // 2026-12-10 고침: Firebase가 돌려줄 때 키 순서가 바뀌어(at·notice·open) 서명이 안 맞아 늘 '닫힘'이었다 → 저장할 때 순서(open·notice·at)로 되돌려 확인
+  const v = { open: !!c.v.open, notice: c.v.notice || '', at: c.v.at };
+  if (c.sig !== sign(v, ns)) return { open: false, notice: '' };
+  return v;
 }
 async function pinHash(c, number, name, pin) {
   const pk = sanitize(number).slice(0, 30) + '_' + sanitize(name).slice(0, 30);
