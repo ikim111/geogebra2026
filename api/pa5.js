@@ -21,7 +21,7 @@ function master() {
   const o = (process.env.OPENAI_API_KEY || '').trim();
   return o ? 'pa5o|' + o : '';
 }
-const NS = ['pa5', 'bn3', 'fin'];   // 2026-12-09 fin = 2학기 수행평가 최종 점수(studentfin ↔ tfin)
+const NS = ['pa5', 'bn3', 'fin'];   // 2026-12-10 1~4반도 받음(반 1~8)   // 2026-12-09 fin = 2학기 수행평가 최종 점수(studentfin ↔ tfin)
 const keyOf = (id, ns) => crypto.createHmac('sha256', master()).update((ns === 'pa5' ? 'pa5' : ns) + '|key|' + id).digest('base64');
 const sign = (obj, ns) => crypto.createHmac('sha256', master()).update((ns === 'pa5' ? 'pa5' : ns) + '|ctl|' + JSON.stringify(obj)).digest('hex');
 const sanitize = s => String(s || '').trim().replace(/[.#$\[\]\/\s]+/g, '_') || 'x';
@@ -62,7 +62,7 @@ module.exports = async (req, res) => {
     // ── 학생: 본인 확인 → 내 열쇠
     if (b.action === 'student') {
       const c = String(b.classNo || '').trim(), n = String(b.number || '').trim(), name = String(b.name || '').trim(), pin = String(b.pin || '').trim();
-      if (!/^[5-8]$/.test(c) || !/^\d{1,2}$/.test(n) || !name) { res.status(400).json({ error: '반·번호·이름을 확인해 주세요.' }); return; }
+      if (!/^[1-8]$/.test(c) || !/^\d{1,2}$/.test(n) || !name) { res.status(400).json({ error: '반·번호·이름을 확인해 주세요.' }); return; }
       const ctl = await control(ns);
       if (!ctl.open) { res.status(403).json({ error: '지금은 점수 확인 기간이 아니에요.', closed: true }); return; }
       const id = idOf(c, n);
@@ -86,7 +86,7 @@ module.exports = async (req, res) => {
     // ── 선생님
     if (!adminOk(b.admin)) { await new Promise(r => setTimeout(r, 1000)); res.status(403).json({ error: '관리 비밀번호가 맞지 않아요.' }); return; }
     if (b.action === 'keys') {
-      const ids = Array.isArray(b.ids) ? b.ids.filter(x => /^20[5-8]\d{2}$/.test(String(x))).slice(0, 200) : [];
+      const ids = Array.isArray(b.ids) ? b.ids.filter(x => /^20[1-8]\d{2}$/.test(String(x))).slice(0, 200) : [];
       const keys = {}; ids.forEach(id => { keys[id] = keyOf(String(id), ns); });
       res.status(200).json({ keys, control: await control(ns) }); return;
     }

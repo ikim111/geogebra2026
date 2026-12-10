@@ -82,7 +82,7 @@
 
   <div class="card">
     <h2>학생별</h2>
-    <div class="row" style="margin-bottom:8px;"><select id="clsSel"><option value="5">5반</option><option value="6">6반</option><option value="7">7반</option><option value="8">8반</option></select>
+    <div class="row" style="margin-bottom:8px;"><select id="clsSel"><option value="1">1반</option><option value="2">2반</option><option value="3">3반</option><option value="4">4반</option><option value="5" selected>5반</option><option value="6">6반</option><option value="7">7반</option><option value="8">8반</option></select>
       <span class="muted" id="sumTxt"></span><button class="btn" id="reloadBtn" style="margin-left:auto;">새로고침</button></div>
     <table><thead><tr><th>학번</th><th>점수</th><th>최종(반올림)</th><th>쪽</th><th>본 횟수</th><th></th></tr></thead><tbody id="tbody"></tbody></table>
     <div class="muted" style="margin-top:6px;">'최종(반올림)'은 자리만 있어요. 비워 두면 점수표 점수를 그대로 보여 줘요.</div>
@@ -115,7 +115,7 @@ const FIREBASE_CONFIG = {
 /* 2026-12-04 ?ns=bn3 → 배움노트 3회 결과 올리기(같은 화면을 함께 씀). 학생별 여러 쪽(학번_1.jpg, 학번_2.jpg…), 점수 20점 만점,
    점수표에 '항목'(예: 5|2|1|2|3|2|2|2, 8칸)과 '1회'(1회 총점) 열을 넣을 수 있다. 학생은 bnview.html의 [3회]·[최종] 탭에서 본다. */
 const NS = new URLSearchParams(location.search).get('ns') === 'bn3' ? 'bn3' : 'pa5';
-const ROOT = 'rooms/__' + NS, UNIT_NO = 27, CLASSES = ['5','6','7','8'], MAXSC = NS === 'bn3' ? 20 : 5;
+const ROOT = 'rooms/__' + NS, UNIT_NO = 27, CLASSES = ['5','6','7','8'] /* [공개하기]가 여는 목차 카드: 5~8반만. 1~4반은 그 반 선생님이 교사 목차에서(2026-12-10) */, MAXSC = NS === 'bn3' ? 20 : 5;
 if(NS === 'bn3'){
   document.title = '배움노트 3회 결과 올리기 (교사)';
   document.querySelector('header h1').innerHTML = '<small>📊 수행평가 점수 확인 · 교사</small>배움노트 정리 (1회·3회)';   // 2026-12-08 교사 화면 머리 통일
@@ -167,7 +167,7 @@ async function toPages(file, mode){
   bmp.close && bmp.close();
   return out;
 }
-const idOfName = n => (String(n).match(/20[5-8]\d{2}/) || [])[0] || '';
+const idOfName = n => (String(n).match(/20[1-8]\d{2}/) || [])[0] || '';
 
 async function saveStudent(id, { pagesU8, score, final, items, r1, tr }){
   const [key] = await keysFor([id]);
