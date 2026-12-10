@@ -52,6 +52,54 @@ async function pinHash(c, number, name, pin) {
   return crypto.createHash('sha256').update('ggb|' + sanitize(c) + '|' + pk + '|' + pin).digest('hex');
 }
 
+// ── 2026-12-10 1~4반 채점 확인 화면(rv1-4-m8x2kq.html): 주소의 k(서버가 만든 표)로만 열림. 목록(_review-items.js)에 있는 학생만 고칠 수 있다.
+const RV = require('./_review-items');
+const rvToken = () => crypto.createHmac('sha256', master()).update('review|v1').digest('hex').slice(0, 14);
+const rvFileKey = () => crypto.createHmac('sha256', master()).update('review|file').digest('base64');
+function encBox(keyB64, obj) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', Buffer.from(keyB64, 'base64'), iv);
+  const ct = Buffer.concat([c.update(Buffer.from(JSON.stringify(obj))), c.final(), c.getAuthTag()]);
+  return { iv: iv.toString('base64'), ct: ct.toString('base64') };
+}
+function decBox(keyB64, box) {
+  const buf = Buffer.from(box.ct, 'base64'), tag = buf.subarray(buf.length - 16), d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(keyB64, 'base64'), Buffer.from(box.iv, 'base64'));
+  d.setAuthTag(tag); return JSON.parse(Buffer.concat([d.update(buf.subarray(0, buf.length - 16)), d.final()]).toString());
+}
+async function review(b, res) {
+  if (String(b.k || '') !== rvToken()) { await new Promise(r => setTimeout(r, 800)); res.status(403).json({ error: '주소가 맞지 않아요. 받은 주소를 그대로 열어 주세요.' }); return; }
+  if (b.action === 'rvlist') {
+    const ans = await dbGet('rooms/__review/ans').catch(() => null) || {};
+    const files = await dbGet('rooms/__review/files').catch(() => null) || {};
+    const out = [];
+    for (const it of RV.items) {
+      const m = await dbGet('rooms/__' + it.ns + '/meta/' + it.id).catch(() => null);
+      let cur = null; if (m && m.s) { try { cur = decBox(keyOf(it.id, it.ns), m.s).score; } catch (e) {} }
+      out.push({ ...it, cur, up: !!m, n: m && m.n || 0, key: m ? keyOf(it.id, it.ns) : null, ans: ans[it.ns + '_' + it.id] || null });
+    }
+    res.status(200).json({ items: out, missing: RV.missing, files, fileKey: rvFileKey() }); return;
+  }
+  if (b.action === 'rvsave') {
+    const it = RV.items.find(x => x.ns === b.ns && x.id === String(b.id));
+    if (!it) { res.status(400).json({ error: '확인 목록에 없는 학생이에요.' }); return; }
+    const act = b.act === 'fix' ? 'fix' : 'keep', memo = String(b.memo || '').slice(0, 300);
+    const mp = 'rooms/__' + it.ns + '/meta/' + it.id, m = await dbGet(mp).catch(() => null);
+    let prev = null, now = null;
+    if (m && m.s) {
+      const sc = decBox(keyOf(it.id, it.ns), m.s); prev = sc.score;
+      if (act === 'fix') {
+        const v = Number(b.score), mx = it.ns === 'pa5' ? 5 : 20;
+        if (!isFinite(v) || v < 0 || v > mx || Math.round(v * 2) !== v * 2) { res.status(400).json({ error: '점수는 0~' + mx + ' 사이(0.5 단위)로 넣어 주세요.' }); return; }
+        sc.score = v; now = v; await dbPut(mp, { ...m, s: encBox(keyOf(it.id, it.ns), sc) });
+      }
+    } else if (act === 'fix') { res.status(409).json({ error: '아직 사이트에 이 학생 스캔이 없어서 점수를 바꿀 수 없어요. 메모로 남겨 주세요.' }); return; }
+    const old = await dbGet('rooms/__review/ans/' + it.ns + '_' + it.id).catch(() => null);
+    const rec = { act, score: now, memo, prev, first: old && old.first != null ? old.first : prev, at: Date.now() };
+    await dbPut('rooms/__review/ans/' + it.ns + '_' + it.id, rec);
+    res.status(200).json({ ok: true, ans: rec }); return;
+  }
+  res.status(400).json({ error: '알 수 없는 요청이에요.' });
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST 요청만 지원합니다.' }); return; }
   if (blockForeign(req, res)) return;
@@ -59,6 +107,7 @@ module.exports = async (req, res) => {
   const b = req.body || {};
   const ns = NS.includes(b.ns) ? b.ns : 'pa5';
   try {
+    if (/^rv/.test(String(b.action || ''))) { await review(b, res); return; }
     // ── 학생: 본인 확인 → 내 열쇠
     if (b.action === 'student') {
       const c = String(b.classNo || '').trim(), n = String(b.number || '').trim(), name = String(b.name || '').trim(), pin = String(b.pin || '').trim();
@@ -95,6 +144,7 @@ module.exports = async (req, res) => {
       await dbPut('rooms/__' + ns + '/control', { v, sig: sign(v, ns) });
       res.status(200).json({ control: v }); return;
     }
+    if (b.action === 'rvtoken') { res.status(200).json({ url: '/rv1-4-m8x2kq.html?k=' + rvToken() }); return; }
     if (b.action === 'status') { res.status(200).json({ control: await control(ns) }); return; }
     res.status(400).json({ error: '알 수 없는 요청이에요.' });
   } catch (e) {

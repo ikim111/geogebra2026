@@ -63,7 +63,7 @@
     <div class="muted" style="margin-top:6px;">공개하기 = 5~8반 학생 목차에 카드가 열리고 서버가 본인 확인한 학생에게만 열쇠를 줘요. 닫으면 주소를 알아도 안 열려요.</div>
     <div style="margin-top:10px;"><b style="font-size:14px;">🙋 이의 신청 안내 (학생 화면 맨 아래)</b>
       <textarea id="noticeIn" placeholder="예) 12월 ○일까지 수학 선생님께 말해 주세요."></textarea>
-      <div class="row" style="justify-content:flex-end;"><button class="btn" id="noticeBtn">안내 저장</button></div></div>
+      <div class="row" style="justify-content:flex-end;"><button class="btn" id="rvBtn">🔗 1~4반 채점 확인 주소</button><button class="btn" id="noticeBtn">안내 저장</button></div><div id="rvOut" class="muted" style="word-break:break-all;"></div></div>
   </div>
 
   <div class="card">
@@ -332,6 +332,8 @@ async function setControl(open){
 }
 $('openBtn').onclick = () => setControl(true).catch(e => alert(e.message));
 $('closeBtn').onclick = () => setControl(false).catch(e => alert(e.message));
+/* 2026-12-10 1~4반 선생님께 보낼 채점 확인 주소(rv1-4-m8x2kq.html) — 관리 비밀번호로 서버에서 받아 옴 */
+$('rvBtn').onclick = async () => { try{ const j = await api({ action:'rvtoken' }); const u = location.origin + j.url; $('rvOut').innerHTML = '<b>' + u + '</b>'; try{ await navigator.clipboard.writeText(u); $('rvOut').innerHTML += ' (복사했어요)'; }catch(e){} }catch(e){ alert(e.message); } };
 $('noticeBtn').onclick = () => setControl(!!control.open).then(() => alert('저장했어요.')).catch(e => alert(e.message));
 
 /* 채점기준 PDF → 쪽마다 그림(폭 1200px jpg)으로 바꿔 rooms/__pa5/pdf/pg/{쪽}에 저장.
