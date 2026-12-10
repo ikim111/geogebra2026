@@ -68,14 +68,12 @@ function decBox(keyB64, box) {
 async function review(b, res) {
   // 2026-12-10 선생님: 주소만으로 바로 열리게 → 주소의 k는 확인하지 않음(고칠 수 있는 학생은 목록 안으로만 제한)
   if (b.action === 'rvlist') {
-    const ans = await dbGet('rooms/__review/ans').catch(() => null) || {};
-    const files = await dbGet('rooms/__review/files').catch(() => null) || {};
-    const out = [];
-    for (const it of RV.items) {
+    const [ans, files] = (await Promise.all([dbGet('rooms/__review/ans').catch(() => null), dbGet('rooms/__review/files').catch(() => null)])).map(x => x || {});
+    const out = await Promise.all(RV.items.map(async it => {   // 한꺼번에 읽기(2026-12-10 느림 고침)
       const m = await dbGet('rooms/__' + it.ns + '/meta/' + it.id).catch(() => null);
       let cur = null; if (m && m.s) { try { cur = decBox(keyOf(it.id, it.ns), m.s).score; } catch (e) {} }
-      out.push({ ...it, cur, up: !!m, n: m && m.n || 0, key: m ? keyOf(it.id, it.ns) : null, ans: ans[it.ns + '_' + it.id] || null });
-    }
+      return { ...it, cur, up: !!m, n: m && m.n || 0, key: m ? keyOf(it.id, it.ns) : null, ans: ans[it.ns + '_' + it.id] || null };
+    }));
     res.status(200).json({ items: out, missing: RV.missing, files, fileKey: rvFileKey() }); return;
   }
   if (b.action === 'rvsave') {
