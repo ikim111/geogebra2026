@@ -173,7 +173,6 @@ $('pdfGo').onclick = async () => {
 };
 
 (async () => {
-  if(!K){ $('gate').style.display = 'block'; $('gate').textContent = '받은 주소를 그대로 열어 주세요.'; return; }
   $('gate').style.display = 'block'; $('gate').textContent = '불러오는 중…';
   try{ D = await api({ action:'rvlist' }); }
   catch(e){ $('gate').textContent = e.message; return; }
