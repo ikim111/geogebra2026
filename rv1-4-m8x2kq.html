@@ -33,7 +33,8 @@
   input,textarea{border:1px solid #c5cad1;border-radius:8px;padding:9px;font-size:14px;font-family:inherit}
   .msg{font-size:13px;color:#c62828}.muted{color:#666;font-size:13px}
   .scanbox{margin-top:8px;display:none}.scanbox img{width:100%;border:1px solid #ddd;border-radius:8px;margin-bottom:6px}
-  .miss{font-size:13.5px;color:#555;margin-top:4px}
+  .miss{display:none;border:2px solid #ef6c00;border-radius:10px;padding:10px 12px;margin:4px 0 10px;font-size:15px;line-height:1.5}
+  .miss b{color:#e65100;font-size:17px}
   h2{font-size:16px;color:#1a237e;margin:0 0 6px}
   #gate{max-width:420px;margin:60px auto;text-align:center}
 </style>
@@ -45,13 +46,13 @@
   <div class="card">
     <div class="tabs" id="nsTabs"></div>
     <div class="tabs" id="clsTabs"></div>
+    <div class="miss" id="miss"></div>
     <div class="sum" id="sum"></div>
     <div id="list"></div>
-    <div class="miss" id="miss"></div>
   </div>
   <div class="card">
     <h2>📎 PDF 보내기</h2>
-    <div class="muted">빠진 학생 스캔이나 다시 찍은 장을 올려 주세요. 메모에 <b>반·번호와 평가</b>(예: 4반 18번 피타고라스)를 적어 주세요. 잠가서 저장되고, 김형준 선생님이 확인해 반영해요.</div>
+    <div class="muted">빠진 학생 스캔이나 다시 찍은 장을 올려 주세요. 메모에 <b>반·번호와 평가</b>(예: 4반 18번 피타고라스)를 적어 주세요. PDF는 <b>여러 개를 한꺼번에</b> 골라도 돼요. 잠가서 저장되고, 김형준 선생님이 확인해 반영해요.</div>
     <div class="ctl" style="margin-top:8px">
       <input type="file" id="pdfIn" accept="application/pdf,image/*" multiple aria-label="PDF 고르기">
       <input id="pdfMemo" placeholder="메모: 반·번호·평가" style="flex:1;min-width:200px">
@@ -117,7 +118,8 @@ function draw(){
       <div class="msg"></div><div class="scanbox"></div></div>`;
   }).join('') || '<div class="muted">이 반은 확인할 곳이 없어요.</div>';
   const ms = (D.missing[curNs] || {})[curCls] || [];
-  $('miss').innerHTML = ms.length ? `📭 스캔이 없는 번호: <b>${ms.join(', ')}번</b> — 결석·전학이 아니면 아래 📎로 PDF를 보내 주세요.` : '';
+  $('miss').style.display = ms.length ? 'block' : 'none';
+  $('miss').innerHTML = ms.length ? `📭 <b>스캔이 없는 번호: ${ms.join(', ')}번</b><br>결석·전학이 아니면 맨 아래 <b style="font-size:15px">📎 PDF 보내기</b>로 올려 주세요. (PDF 여러 개 한꺼번에 가능)` : '';
   $('list').querySelectorAll('.row').forEach(row => {
     const key = row.dataset.k, it = D.items.find(x => x.ns+x.id === key), p = pick[key];
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { p.act = b.dataset.a; p.memo = row.querySelector('.memo').value; p.score = row.querySelector('.sc').value; draw(); });
