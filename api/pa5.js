@@ -66,7 +66,8 @@ function decBox(keyB64, box) {
   d.setAuthTag(tag); return JSON.parse(Buffer.concat([d.update(buf.subarray(0, buf.length - 16)), d.final()]).toString());
 }
 async function review(b, res) {
-  if (String(b.k || '') !== rvToken()) { await new Promise(r => setTimeout(r, 800)); res.status(403).json({ error: '주소가 맞지 않아요. 받은 주소를 그대로 열어 주세요.' }); return; }
+  // 2026-12-10 선생님: 보안보다 바로 쓰는 게 중요 → 고정 주소(k=sdr1to4)도 허용
+  if (![rvToken(), 'sdr1to4'].includes(String(b.k || ''))) { await new Promise(r => setTimeout(r, 800)); res.status(403).json({ error: '주소가 맞지 않아요. 받은 주소를 그대로 열어 주세요.' }); return; }
   if (b.action === 'rvlist') {
     const ans = await dbGet('rooms/__review/ans').catch(() => null) || {};
     const files = await dbGet('rooms/__review/files').catch(() => null) || {};
