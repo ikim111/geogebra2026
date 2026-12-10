@@ -72,8 +72,8 @@
     <h2>점수 모으기 → 확인 → 저장</h2>
     <div class="muted">사이트에 있는 네 평가의 <b>나이스 반영 점수</b>를 모아요: 배움노트(1~3회 달성률 → 10점) · 외심·내심(20점 → 반으로 나눠 반올림, 10점) · 확률 글쓰기(15점) · 피타고라스(반올림, 5점).
       빈칸(주황)은 사이트에 점수가 없는 칸이에요. 칸을 고칠 수 있고, <b>[이 반 저장]</b>을 눌러야 학생에게 보여요.</div>
-    <div class="row" style="margin-top:10px;"><select id="clsSel"><option value="5">5반</option><option value="6">6반</option><option value="7">7반</option><option value="8">8반</option></select>
-      <button class="btn main" id="gatherBtn">🔄 이 반 점수 모으기</button><button class="btn ok" id="saveBtn" disabled>💾 이 반 저장</button>
+    <div class="row" style="margin-top:10px;"><select id="clsSel"><option value="1">1반</option><option value="2">2반</option><option value="3">3반</option><option value="4">4반</option><option value="5" selected>5반</option><option value="6">6반</option><option value="7">7반</option><option value="8">8반</option></select>
+      <button class="btn main" id="gatherBtn">🔄 이 반 점수 모으기</button><button class="btn ok" id="saveBtn" disabled>💾 이 반 저장</button><button class="btn" id="xlsBtn" disabled style="background:#fff;color:#2e7d32;border:2px solid #2e7d32;">📥 나이스 엑셀 (이 반)</button>
       <span id="msg" class="muted"></span></div>
     <div class="tblwrap" style="margin-top:10px;"><table><thead><tr><th>학번</th><th>이름</th><th>배움노트<br><small>/10</small></th><th>외심·내심<br><small>/10</small></th><th>확률 글쓰기<br><small>/15</small></th><th>피타고라스<br><small>/5</small></th><th>합계<br><small>/40</small></th><th>저장된 값</th></tr></thead><tbody id="tbody"></tbody></table></div>
   </div>
@@ -191,6 +191,7 @@ async function gather(){
   $('gatherBtn').disabled = false;
 }
 function paint(){
+  $('xlsBtn').disabled = !rows.length;
   $('tbody').innerHTML = rows.map((r, i) => `<tr><td>${r.id}</td><td>${esc(r.name)}</td>` + COLS.map(([k, mx]) =>
       `<td class="${isNum(r[k]) ? '' : 'none'}"><input type="number" min="0" max="${mx}" step="1" data-i="${i}" data-k="${k}" value="${isNum(r[k]) ? r[k] : ''}" title="${k === 'bn' && r.bnPct != null ? '달성률 ' + r.bnPct + '%' : ''}"></td>`).join('')
     + `<td class="tot">${totalOf(r)}</td><td class="muted">${r.saved ? r.saved.total + '점' : '—'}</td></tr>`).join('');
@@ -247,6 +248,25 @@ async function login(){
 }
 $('loginBtn').onclick = login;
 $('adminIn').addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
+/* 나이스 일괄등록 엑셀(2026-12-10 선생님 요청, 시안 승인) — 지금 고른 반만, 표에 보이는 값(나이스 반영 점수만).
+   양식: 시트 empty0, 1~3행 머리(A~D 세로 합침), 4행부터 과목·반·번호·성명·배움노트·문제해결·글쓰기·도형 */
+async function neisXlsx(){
+  if(!rows.length) return;
+  if(!window.XLSX){ await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('엑셀 도구를 불러오지 못했어요.')); document.head.appendChild(sc); }); }
+  const c = $('clsSel').value, v = x => isNum(x) ? x : '';
+  const aoa = [['과목','반','번호','성명','배움노트 정리','문제해결과정 평가','수학적 개념 글쓰기','도형의 성질 탐구'],
+    ['','','','','만점(10)','만점(10)','만점(15)','만점(5)'], ['','','','','점수','점수','점수','점수']]
+    .concat(rows.slice().sort((a, b) => a.n - b.n).map(r => ['수학', +c, r.n, r.name, v(r.bn), v(r.oc), v(r.pr), v(r.py)]));
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges'] = [0,1,2,3].map(col => ({ s:{ r:0, c:col }, e:{ r:2, c:col } }));
+  ws['!cols'] = [6,4,5,10,14,16,18,16].map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'empty0');
+  const d = new Date(), ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  XLSX.writeFile(wb, ymd + '_나이스_' + c + '반.xlsx');
+  const empty = rows.filter(r => COLS.some(([k]) => !isNum(r[k]))).length;
+  $('msg').textContent = c + '반 ' + rows.length + '명 엑셀을 내려받았어요.' + (empty ? ' 빈칸이 있는 학생 ' + empty + '명은 엑셀에서도 빈칸이에요.' : '');
+}
+$('xlsBtn').onclick = () => neisXlsx().catch(e => alert(e.message));
 </script>
 </body>
 </html>
