@@ -178,7 +178,7 @@ async function gather(){
       if(!src.pa1 && !src.prob && !bn3[id] && !p5 && r2 == null && !fin[id]) return;
       const rs = [b3.r1, r2, b3.score].filter(v => v != null && isFinite(+v)).map(Number);
       let bn = null, bnPct = null;
-      if(rs.length === 3 || (b3.tr && rs.length)){ bnPct = Math.round(rs.reduce((a, v) => a + v, 0) / (20 * rs.length) * 1000) / 10; bn = finalOf(bnPct); }
+      if(rs.length){   /* 있는 회차만으로 달성률 → 10점 환산(전학생 등, 2026-12-10 선생님 확인) */  bnPct = Math.round(rs.reduce((a, v) => a + v, 0) / (20 * rs.length) * 1000) / 10; bn = finalOf(bnPct); }
       let oc = null; if(src.pa1){ try{ oc = Math.round(calc(src.pa1).score / 2); }catch(e){} }
       const pv = p5 && (p5.final != null && p5.final !== '' ? p5.final : p5.score);
       const py = pv != null && pv !== '' && isFinite(+pv) ? Math.round(+pv) : null;
