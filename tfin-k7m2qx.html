@@ -168,8 +168,9 @@ async function gather(){
     if(typeof calc !== 'function') throw new Error('외심·내심 계산을 불러오지 못했어요. 새로고침 뒤 다시 해 보세요.');
     const byNo = {}, nameOf = {};
     const put = (src, k) => { const n = parseInt(String(k).split('_')[0], 10); if(!n) return null; nameOf[n] = nameOf[n] || String(k).split('_').slice(1).join(' '); return n; };
-    Object.keys(pa1).forEach(k => { const n = put('pa1', k); if(n) (byNo[n] = byNo[n] || {}).pa1 = pa1[k]; });
-    Object.keys(prob).forEach(k => { const n = put('prob', k); if(n) (byNo[n] = byNo[n] || {}).prob = prob[k]; });
+    /* 같은 번호에 기록이 둘 이상이면(이름을 다르게 써서 들어온 경우) 점수가 있는 기록을 쓴다(2026-12-10 5반 28번 빈칸 오류) */
+    Object.keys(pa1).forEach(k => { const n = put('pa1', k); if(!n) return; const o = byNo[n] = byNo[n] || {}; if(!o.pa1 || (!o.pa1.progress && pa1[k].progress)) o.pa1 = pa1[k]; });
+    Object.keys(prob).forEach(k => { const n = put('prob', k); if(!n) return; const o = byNo[n] = byNo[n] || {}; if(!o.prob || (prScore(o.prob) == null && prScore(prob[k]) != null)) o.prob = prob[k]; });
     const r2map = (bnv.map && bnv.map.students) || {};
     rows = [];
     ids.forEach((id, i) => {
