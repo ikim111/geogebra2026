@@ -194,6 +194,8 @@ function parseCSV(text){
   const map = {}, bad = [], extra = {};
   rows.slice(iId >= 0 ? 1 : 0).forEach(r => {
     const id = idOfName(r[iId >= 0 ? iId : 0]), v = r[iSc >= 0 ? iSc : 3];
+    /* 2026-12-10 점수 칸을 비우고 1회만 넣으면 → 3회 점수·스캔은 그대로 두고 1회만 바꿈 */
+    if(id && (v === '' || v == null) && iR1 >= 0 && r[iR1] !== '' && r[iR1] != null && isFinite(Number(r[iR1]))){ extra[id] = { r1: Number(r[iR1]), r1only: 1 }; return; }
     const num = Number(v);
     if(!id || v === '' || !isFinite(num) || num < 0 || num > MAXSC){ bad.push(r.join(',')); return; }
     map[id] = num;
@@ -220,10 +222,10 @@ async function bulk(files){
     imgs[id] = f;
   }
   const scores = csv ? csv.map : {};
-  const ids = [...new Set([...Object.keys(imgs), ...Object.keys(scores)])].sort();
+  const ids = [...new Set([...Object.keys(imgs), ...Object.keys(scores), ...Object.keys(csv ? csv.extra : {}).filter(id => csv.extra[id].r1only)])].sort();
   if(!ids.length){ log.innerHTML = '<span class="warn">올릴 것이 없어요. 학번.jpg 또는 scores.csv를 넣어 주세요.</span>'; return; }
   try{ await keysFor(ids); }catch(e){ log.innerHTML = '<span class="warn">' + esc(e.message) + '</span>'; return; }
-  let done = 0, split2 = 0; const fail = [];
+  let done = 0, split2 = 0; const fail = [], skipR1 = [];
   for(const id of ids){
     log.textContent = `올리는 중… ${done}/${ids.length} (${id})`;
     try{
@@ -235,15 +237,18 @@ async function bulk(files){
       } else if(imgs[id]) pagesU8 = await toPages(imgs[id], 'auto');
       if(NS !== 'bn3' && pagesU8 && pagesU8.length === 2) split2++;
       const ex = csv && csv.extra[id] || {};
+      if(ex.r1only && !imgs[id] && !(await db.ref(ROOT + '/meta/' + id).once('value')).val()){ skipR1.push(id); continue; }   // 3회 기록 없는 학생은 새로 만들지 않음
       await saveStudent(id, { pagesU8, score: id in scores ? scores[id] : undefined, items: ex.items, r1: ex.r1, tr: ex.tr });
       done++;
     }catch(e){ fail.push(id + ' (' + e.message + ')'); }
   }
-  const noScore = Object.keys(imgs).filter(id => !(id in scores) && csv), noImg = Object.keys(scores).filter(id => !imgs[id]);
+  const noScore = Object.keys(imgs).filter(id => !(id in scores) && csv), noImg = Object.keys(scores).filter(id => !imgs[id]), r1n = ids.filter(id => csv && csv.extra[id] && csv.extra[id].r1only && !skipR1.includes(id)).length;
   let h = `<span class="good">${done}명 올림</span> (${NS === 'bn3' ? '스캔 있는 학생 ' + Object.keys(imgs).length + '명' : '그림 ' + Object.keys(imgs).length + '개 중 두 쪽으로 나눈 것 ' + split2 + '개'}${csv ? `, 점수 ${Object.keys(scores).length}명` : ', 점수표 없음'})`;
   const warn = [];
   if(noScore.length) warn.push('점수표에 없음: ' + noScore.join(', '));
   if(noImg.length) warn.push('스캔 없음(점수만 올림): ' + noImg.join(', '));
+  if(r1n) warn.push('1회 점수만 바꿈: ' + r1n + '명');
+  if(skipR1.length) warn.push('3회 기록이 없어 1회를 넣지 않음: ' + skipR1.join(', '));
   if(csv && csv.bad.length) warn.push('점수표에서 읽지 못한 줄: ' + csv.bad.slice(0, 10).join(' / '));
   if(dup.length) warn.push('확인: ' + dup.join(', '));
   if(fail.length) warn.push('실패: ' + fail.join(', '));
