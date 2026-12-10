@@ -107,7 +107,7 @@ module.exports = async (req, res) => {
   const b = req.body || {};
   const ns = NS.includes(b.ns) ? b.ns : 'pa5';
   try {
-    if (/^rv/.test(String(b.action || ''))) { await review(b, res); return; }
+    if (/^rv/.test(String(b.action || '')) && b.action !== 'rvtoken') { await review(b, res); return; }   // rvtoken은 아래 관리 비밀번호 확인 뒤
     // ── 학생: 본인 확인 → 내 열쇠
     if (b.action === 'student') {
       const c = String(b.classNo || '').trim(), n = String(b.number || '').trim(), name = String(b.name || '').trim(), pin = String(b.pin || '').trim();
