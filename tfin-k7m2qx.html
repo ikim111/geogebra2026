@@ -219,7 +219,19 @@ async function save(){
 }
 $('gatherBtn').onclick = gather;
 $('saveBtn').onclick = save;
-$('clsSel').onchange = () => { rows = []; $('tbody').innerHTML = ''; $('saveBtn').disabled = true; $('msg').textContent = ''; };
+/* 저장된 점수 보여 주기(2026-12-10 선생님 요청: 나갔다 들어오면 표가 비어 보임) — 반을 고르거나 로그인하면 저장된 값을 표로 */
+async function loadSaved(){
+  const c = $('clsSel').value; rows = []; $('tbody').innerHTML = ''; $('saveBtn').disabled = true; $('msg').textContent = '저장된 점수 불러오는 중…';
+  try{
+    const ids = Array.from({ length: 35 }, (_, i) => '2' + c.padStart(2, '0') + String(i + 1).padStart(2, '0'));
+    const [fin, pins] = await Promise.all([ readLocked('fin', ids), db.ref('rooms/' + c + '__pins').once('value').then(s => s.val() || {}) ]);
+    const nameOf = {}; Object.keys(pins).forEach(k => { const n = parseInt(k, 10); if(n && !nameOf[n]) nameOf[n] = k.split('_').slice(1).join(' '); });
+    ids.forEach((id, i) => { const sv = fin[id]; if(sv) rows.push({ id, n: i + 1, name: nameOf[i + 1] || '', bn: sv.bn, bnPct: sv.bnPct, oc: sv.oc, pr: sv.pr, py: sv.py, saved: sv }); });
+    paint(); $('saveBtn').disabled = !rows.length;
+    $('msg').textContent = rows.length ? '저장된 점수 ' + rows.length + '명이에요. 칸을 고쳐 [이 반 저장]하거나, 사이트 점수를 다시 모으려면 [점수 모으기]를 눌러 주세요.' : '아직 저장된 점수가 없어요. [점수 모으기]를 눌러 주세요.';
+  }catch(e){ $('msg').textContent = '불러오지 못했어요: ' + e.message; }
+}
+$('clsSel').onchange = loadSaved;
 
 async function login(){
   ADMIN = $('adminIn').value.trim(); if(!ADMIN) return;
@@ -230,7 +242,7 @@ async function login(){
     if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     await firebase.auth().signInAnonymously(); db = firebase.database();
     $('loginScreen').style.display = 'none'; $('appScreen').style.display = 'block'; $('adminIn').value = '';
-    paintControl();
+    paintControl(); loadSaved();
   }catch(e){ ADMIN = ''; $('loginMsg').textContent = e.message; $('loginBtn').disabled = false; }
 }
 $('loginBtn').onclick = login;
