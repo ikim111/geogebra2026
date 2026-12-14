@@ -78,7 +78,7 @@
   .chapter-title .cnt{margin-left:auto;font-size:11.5px;font-weight:normal;opacity:.75;}
   .chapter-body{display:flex;flex-direction:column;gap:10px;}
   .chapter-body.closed{display:none;}
-  .group-title{font-size:13px;font-weight:bold;color:#1a237e;padding:4px 4px 0;margin-top:4px;}
+  .group-title{font-size:13px;font-weight:bold;color:#c5cae9;padding:8px 6px 0;margin-top:4px;}   /* 12-14 남색 배경 위라 밝게 */
   .group-items{display:flex;flex-direction:column;gap:10px;margin-bottom:4px;}
   .myscore{margin-top:6px;font-size:15px;background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:6px 10px;display:inline-block;}
   .myscore b{color:#e65100;font-size:18px;}
@@ -206,10 +206,6 @@ const SECTIONS = [
         {n:4, label:4, title:'삼각형의 외심', file:'student4.html'},
         {n:5, label:5, title:'삼각형의 내심', file:'student5.html'},
         {n:6, label:6, title:'생각 넓히기', file:'student6.html'},
-        {n:7, label:7, title:'외심 내심 그리기 수행평가 연습', file:'student7.html'},
-        {n:8, label:8, title:'문제해결력 수행평가', file:'studentpa1.html'},
-        {n:10, label:'📊', title:'수행평가 점수 확인 - 외심·내심 문제해결력', file:'resultpa1.html'},
-        {n:33, label:'📊', title:'수행평가 점수 확인 - 배움노트 정리 (1회)', file:'bnview.html', q:'r=1'},   // 2026-12-08 회차별 카드(같은 잠금 33번)
         {n:9, label:'🔗', title:'문제풀이 (Snorkl)', external:true, url:'https://student.snorkl.app/zee6zw'}
       ]}
   ]},
@@ -222,7 +218,6 @@ const SECTIONS = [
         {n:15, label:5, title:'여러 가지 사각형의 성질', file:'student15.html'},
         {n:16, label:6, title:'여러 가지 사각형 그려보기', file:'student16.html'},
         {n:17, label:7, title:'여러 가지 사각형의 성질 정리하기', file:'student17.html'},
-        {n:33, label:'📊', title:'수행평가 점수 확인 - 배움노트 정리 (2회)', file:'bnview.html', q:'r=2'},   // 2026-12-08 회차별 카드(같은 잠금 33번)
         {n:91, label:'🔗', title:'6. 사각형의 성질 (Snorkl)', external:true, url:'https://student.snorkl.app/cmenaz'},
         {n:92, label:'🔗', title:'6단원 마무리하기 (Snorkl)', external:true, url:'https://student.snorkl.app/u8f4yb'}
       ]}
@@ -239,9 +234,6 @@ const SECTIONS = [
         {n:40, label:6, title:'7.4. 삼각형의 무게중심 의사소통 - 지워진 꼭짓점 찾기, 외심·내심·무게중심', file:'student40.html'},
         {n:41, label:7, title:'7.4. 삼각형의 무게중심 의사소통 - 무게중심 팽이 대회', file:'student41.html'},
         {n:36, label:8, title:'7.5. 피타고라스 정리 생각열기 - 기울어진 정사각형의 넓이', file:'student36.html'},
-        {n:27, label:'📊', title:'수행평가 점수 확인 - 피타고라스 정리 증명', file:'studentpa5.html'},
-        {n:33, label:'📊', title:'수행평가 점수 확인 - 배움노트 정리 (3회)', file:'bnview.html', q:'r=3'},   // 2026-12-08 회차별 카드(같은 잠금 33번)
-        {n:28, label:'📊', title:'수행평가 점수 확인 - 2학기 최종 점수', file:'studentfin.html'},   // 2026-12-09 네 평가 나이스 반영 합계(교사 화면에서 확정·공개)
         {n:95, label:'🔗', title:'7. 도형의 닮음과 피타고라스 정리 (Snorkl)', external:true, url:'https://student.snorkl.app/puyjgm'},
         {n:96, label:'🔗', title:'7단원 마무리하기 (Snorkl)', external:true, url:'https://student.snorkl.app/dw7qth'}
       ]}
@@ -251,9 +243,6 @@ const SECTIONS = [
         {n:21, label:1, title:'8.2. 확률의 뜻 생각열기 - 동전을 계속 던지면 어떻게 될까?', file:'student21.html'},
         {n:22, label:2, title:'8.2. 확률의 뜻 의사소통 - 공정한 상금 분배와 타자 영입', file:'student22.html'},
         {n:23, label:3, title:'8.3. 확률의 기본 성질 의사소통 - 말 속에서 확률 찾기', file:'student23.html'},
-        {n:24, label:'📝', title:'수행평가 - 확률 탐구 글쓰기 ① 질문·계획·자료 탐구', file:'studentpa2.html'},
-        {n:25, label:'📝', title:'수행평가 - 확률 탐구 글쓰기 ② 보고서 제출', file:'studentpa3.html'},
-        {n:26, label:'📊', title:'수행평가 점수 확인 - 확률 탐구 글쓰기', file:'studentpa4.html'},
         {n:93, label:'🔗', title:'8. 경우의 수와 확률 (Snorkl)', external:true, url:'https://student.snorkl.app/zjgcy8'},
         {n:94, label:'🔗', title:'8단원 마무리하기 (Snorkl)', external:true, url:'https://student.snorkl.app/mtsrde'}
       ]}
@@ -271,6 +260,30 @@ const SECTIONS = [
         {n:51, label:2, title:'제1회 · 붉은 나침반 - 찢어진 지도', file:'escape1.html', q:'', color:'#d32f2f'},
         {n:52, label:3, title:'제2회 · 푸른 나침반 - 강을 건너, 동굴로', file:'escape2.html', q:'', color:'#1565c0'},
         {n:53, label:4, title:'제3회 · 황금 나침반 - 동굴 속 보물 방', file:'escape3.html', q:'', color:'#f9a825'}
+      ]}
+  ]},
+  /* 📊 2026-12-14 선생님 결정: 수행평가·점수 확인(노란) 카드를 목차 맨 아래 한곳에 모음(12/8의 '각 단원 자리' 결정을 바꿈). n·잠금은 그대로 */
+  { chapter:'📊 2학기 수행평가', groups:[
+      { title:'외심·내심', items:[
+        {n:7, label:'📝', title:'외심 내심 그리기 수행평가 연습', file:'student7.html'},
+        {n:8, label:'📝', title:'문제해결력 수행평가', file:'studentpa1.html'},
+        {n:10, label:'📊', title:'수행평가 점수 확인 - 외심·내심 문제해결력', file:'resultpa1.html'}
+      ]},
+      { title:'배움노트', items:[
+        {n:33, label:'📊', title:'수행평가 점수 확인 - 배움노트 정리 (1회)', file:'bnview.html', q:'r=1'},
+        {n:33, label:'📊', title:'수행평가 점수 확인 - 배움노트 정리 (2회)', file:'bnview.html', q:'r=2'},
+        {n:33, label:'📊', title:'수행평가 점수 확인 - 배움노트 정리 (3회)', file:'bnview.html', q:'r=3'}
+      ]},
+      { title:'피타고라스 정리 증명', items:[
+        {n:27, label:'📊', title:'수행평가 점수 확인 - 피타고라스 정리 증명', file:'studentpa5.html'}
+      ]},
+      { title:'확률 탐구 글쓰기', items:[
+        {n:24, label:'📝', title:'수행평가 - 확률 탐구 글쓰기 ① 질문·계획·자료 탐구', file:'studentpa2.html'},
+        {n:25, label:'📝', title:'수행평가 - 확률 탐구 글쓰기 ② 보고서 제출', file:'studentpa3.html'},
+        {n:26, label:'📊', title:'수행평가 점수 확인 - 확률 탐구 글쓰기', file:'studentpa4.html'}
+      ]},
+      { title:'최종', items:[
+        {n:28, label:'📊', title:'수행평가 점수 확인 - 2학기 최종 점수', file:'studentfin.html'}
       ]}
   ]}
 ];
