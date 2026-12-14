@@ -1,19 +1,13 @@
 {
   "functions": {
-    "api/report-grade.js": {
+    "api/report.js": {
       "maxDuration": 180
-    },
-    "api/report-best.js": {
-      "maxDuration": 60
     },
     "api/spell-check.js": {
       "maxDuration": 60
-    },
-    "api/report-evidence.js": {
-      "maxDuration": 60
-    },
-    "api/report-review.js": {
-      "maxDuration": 60
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/api/report-:fn(best|evidence|grade|review|rubric)", "destination": "/api/report?fn=:fn" }
+  ]
 }
