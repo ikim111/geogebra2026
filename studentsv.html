@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2학기 수학 수업 되돌아보기</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📋</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;margin:0;color:#222;line-height:1.6;}
+  header{color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:640px;margin:0 auto;}
+  header h1{font-size:16px;margin:0;flex:1;}
+  header a{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;}
+  .who{font-size:13px;opacity:.9;}
+  .wrap{max-width:640px;margin:0 auto;padding:0 12px 40px;}
+  .card{background:#fff;border-radius:14px;overflow:hidden;margin-bottom:12px;}
+  .card .band{height:6px;background:#1a237e;border-bottom:1px solid #e0e3f0;}
+  .card .in{padding:18px 18px 16px;}
+  .prog{font-size:12.5px;color:#666;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;}
+  .bar{height:6px;background:#e3e6ee;border-radius:3px;margin-bottom:14px;overflow:hidden;}
+  .bar i{display:block;height:100%;background:#1565c0;border-radius:3px;transition:width .2s;}
+  .note{font-size:13.5px;color:#555;border-left:3px solid #c5cae9;padding:2px 0 2px 10px;margin:0 0 12px;}
+  .qt{font-size:17px;font-weight:bold;margin:0 0 4px;}
+  .qh{font-size:13px;color:#666;margin-bottom:10px;}
+  .opt{display:block;width:100%;text-align:left;border:2px solid #cfd3dc;background:#fff;border-radius:10px;padding:11px 14px;margin:8px 0;min-height:46px;font-size:15px;font-family:inherit;color:#222;cursor:pointer;}
+  .opt.sel{border-color:#1565c0;background:#1565c0;color:#fff;}
+  textarea{width:100%;min-height:120px;border:2px solid #cfd3dc;border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;resize:vertical;}
+  textarea:focus{outline:none;border-color:#1565c0;}
+  .cnt{font-size:12.5px;text-align:right;margin-top:4px;color:#e65100;} .cnt.ok{color:#2e7d32;}
+  .chk{display:flex;align-items:center;gap:8px;font-size:14.5px;margin-top:8px;min-height:44px;cursor:pointer;}
+  .chk input{width:22px;height:22px;}
+  .nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;align-items:center;}
+  .btn{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:10px 18px;min-height:46px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer;}
+  .btn.main{background:#1565c0;color:#fff;}
+  .btn.ok{background:#2e7d32;border-color:#2e7d32;color:#fff;}
+  .btn:disabled{border:2px dashed #bbb;background:#fff;color:#999;cursor:default;}
+  .why{font-size:12.5px;color:#888;text-align:right;margin-top:6px;}
+  .intro{font-size:15.5px;}
+  .skipped{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+  .skipped button{border:1px solid #e65100;color:#e65100;background:#fff;border-radius:16px;padding:6px 12px;font-size:13.5px;min-height:36px;cursor:pointer;font-family:inherit;}
+  #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;align-items:center;justify-content:center;padding:16px;}
+  #modal .box{background:#fff;border-radius:14px;padding:18px;max-width:380px;width:100%;}
+  .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
+  .msg{font-size:15px;}
+</style>
+</head>
+<body>
+<div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 답은 저장되지 않아요</div>
+<header><h1>📋 2학기 수학 수업 되돌아보기</h1><span class="who" id="who"></span><a href="student.html">목차</a></header>
+<div class="wrap"><div class="card"><div class="band"></div><div class="in" id="view"><div class="msg">불러오는 중…</div></div></div></div>
+<div id="modal"><div class="box">
+  <b style="font-size:16px;">제출할까요?</b>
+  <p id="mInfo" style="font-size:14.5px;margin:10px 0;"></p>
+  <p style="color:#c62828;font-weight:bold;font-size:14.5px;margin:0 0 14px;">제출하면 답을 고칠 수 없어요.</p>
+  <div class="nav"><button class="btn" id="mNo">다시 보기</button><button class="btn ok" id="mYes">제출하기 ✓</button></div>
+</div></div>
+<script src="survey-q.js"></script>
+<script src="survey-core.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.get('preview') === '1';
+let prof = null;
+try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+if(qs.get('classNo')) prof = { classNo: qs.get('classNo'), number: qs.get('number')||'', name: qs.get('name')||'' };
+if(PREVIEW) prof = { classNo: qs.get('g') === 'a' ? '1' : qs.get('g') === 'c' ? '9' : '5', number:'0', name:'미리보기' };
+const $view = document.getElementById('view');
+let SET = null, ITEMS = [], NUM = {}, rec = { a:{}, none:{} }, ref = null, pos = -1;   // pos -1 = 안내문, ITEMS.length = 마지막 확인
+const saveT = {};
+
+function fail(msg){ $view.innerHTML = '<div class="msg">'+msg+'</div><div class="nav"><a class="btn" href="student.html" style="text-decoration:none;">목차로</a></div>'; }
+
+(async function init(){
+  if(PREVIEW) document.getElementById('pvBar').style.display = '';
+  if(!prof || !prof.classNo || !prof.name){ fail('목차에서 반·번호·이름으로 들어온 뒤 다시 눌러 주세요.'); return; }
+  document.getElementById('who').textContent = prof.classNo+'반 '+prof.number+'번 '+prof.name;
+  const g = SV.groupOf(prof.classNo);
+  try{
+    const db = await SV.db();
+    const cls = SV.sanitize(prof.classNo);
+    if(!PREVIEW){
+      const open = (await db.ref('rooms/'+cls+'__access/units/60').once('value')).val();
+      if(open !== true){ fail('🔒 아직 열리지 않은 설문이에요. 선생님이 열어 주시면 다시 들어와 주세요.'); return; }
+    }
+    const s = (await db.ref('rooms/__survey/sets/'+g).once('value')).val() || {};
+    if(s.off){ fail('이 반은 이번 설문을 하지 않아요.'); return; }
+    SET = s.data || window.SURVEY_DEFAULT;
+    if(!PREVIEW){
+      ref = db.ref('rooms/'+cls+'__survey/students/'+SV.sanitize(prof.number)+'_'+SV.sanitize(prof.name));
+      const r = (await ref.once('value')).val();
+      if(r){ rec = r; rec.a = rec.a || {}; rec.none = rec.none || {}; }
+      if(rec.submitted){ done(); return; }
+      if(!rec.st){ rec.st = Date.now(); ref.update({ st: rec.st, no: prof.number, name: prof.name, ver: s.edAt || SET.ver || 'v11' }).catch(()=>{}); }
+    }
+  }catch(e){
+    if(!PREVIEW){ fail('연결이 잘 안 돼요. 인터넷을 확인하고 새로고침해 주세요.'); return; }
+    SET = window.SURVEY_DEFAULT;
+  }
+  ITEMS = SET.items || []; NUM = SV.numbers(ITEMS);
+  pos = -1;
+  // 이어 하기: 마지막으로 답한 문항 다음부터
+  const answered = ITEMS.map((it,i)=> (SV.isQ(it) && (rec.a[it.id] !== undefined || rec.none[it.id])) ? i : -1).filter(i=> i >= 0);
+  if(answered.length){ pos = nextQ(answered[answered.length-1]); }
+  render();
+})();
+
+const qIdx = () => ITEMS.map((it,i)=> SV.isQ(it) && SV.visible(it, rec.a) ? i : -1).filter(i=> i >= 0);
+function nextQ(i){ const L = qIdx(); const n = L.find(x=> x > i); return n === undefined ? ITEMS.length : n; }
+function prevQ(i){ const L = qIdx().filter(x=> x < i); return L.length ? L[L.length-1] : -1; }
+function partOf(i){ for(let j=i; j>=0; j--) if(ITEMS[j].k === 'part') return ITEMS[j].t; return ''; }
+function notesBefore(i){ const out = []; for(let j=i-1; j>=0 && !SV.isQ(ITEMS[j]); j--) if(ITEMS[j].k === 'note') out.unshift(ITEMS[j].t); return out; }
+
+function save(id){
+  if(PREVIEW || !ref) return;
+  const v = rec.a[id];
+  const up = {}; up['a/'+id] = (v === undefined || v === '') ? null : v; up['none/'+id] = rec.none[id] ? true : null; up.at = Date.now();
+  ref.update(up).catch(()=>{});
+}
+function saveSoon(id){ clearTimeout(saveT[id]); saveT[id] = setTimeout(()=> save(id), 700); }
+
+function render(){
+  window.scrollTo(0,0);
+  if(pos < 0){
+    $view.innerHTML = '<div class="intro">'+SV.esc(SET.intro || '')+'</div><div class="nav"><span></span><button class="btn main" id="go">시작하기 ›</button></div>';
+    document.getElementById('go').onclick = ()=>{ pos = nextQ(-1); render(); };
+    return;
+  }
+  if(pos >= ITEMS.length){ return renderEnd(); }
+  const it = ITEMS[pos], L = qIdx(), k = L.indexOf(pos);
+  const part = partOf(pos), notes = notesBefore(pos);
+  let h = '<div class="prog"><span>'+SV.esc(part)+'</span><span>'+(k+1)+' / '+L.length+'</span></div><div class="bar"><i style="width:'+Math.round((k+1)/L.length*100)+'%"></i></div>';
+  notes.forEach(n=> h += '<p class="note">'+SV.esc(n)+'</p>');
+  h += '<p class="qt">'+NUM[it.id]+'. '+SV.esc(it.t)+'</p>';
+  if(it.k === 'many') h += '<div class="qh">여러 개 고를 수 있어요.</div>';
+  if(it.k === 'one' || it.k === 'many'){
+    const sel = it.k === 'one' ? [rec.a[it.id]] : SV.manyList(rec.a[it.id]);
+    (it.o||[]).forEach((o,i)=>{ h += '<button class="opt'+(sel.includes(i)?' sel':'')+'" data-i="'+i+'">'+SV.esc(o)+'</button>'; });
+  } else {
+    const t = rec.a[it.id] || '';
+    h += '<textarea id="ta" placeholder="자유롭게 써 주세요">'+SV.esc(t)+'</textarea><div class="cnt" id="cnt"></div>';
+    h += '<label class="chk"><input type="checkbox" id="none"'+(rec.none[it.id]?' checked':'')+'> 쓸 내용이 없어요</label>';
+  }
+  h += '<div class="nav"><button class="btn" id="prev">‹ 이전</button><button class="btn main" id="next">다음 ›</button></div><div class="why" id="why"></div>';
+  $view.innerHTML = h;
+  document.getElementById('prev').onclick = ()=>{ pos = prevQ(pos); render(); };
+  document.getElementById('next').onclick = ()=>{ if(it.k === 'text') save(it.id); pos = nextQ(pos); render(); };
+  const nextBtn = document.getElementById('next'), why = document.getElementById('why');
+  if(it.k === 'one' || it.k === 'many'){
+    const paintNext = ()=>{ const has = it.k === 'one' ? typeof rec.a[it.id] === 'number' : SV.manyList(rec.a[it.id]).length > 0; nextBtn.textContent = has ? '다음 ›' : '건너뛰기 ›'; };
+    paintNext();
+    $view.querySelectorAll('.opt').forEach(b=> b.onclick = ()=>{
+      const i = +b.dataset.i;
+      if(it.k === 'one'){
+        rec.a[it.id] = rec.a[it.id] === i ? undefined : i;
+        // 조건 문항의 바탕 문항을 바꾸면 더 이상 보이지 않는 문항의 답은 지운다
+        ITEMS.forEach(x=>{ if(x.if && x.if.q === it.id && !SV.visible(x, rec.a) && (rec.a[x.id] !== undefined || rec.none[x.id])){ delete rec.a[x.id]; delete rec.none[x.id]; save(x.id); } });
+      } else {
+        let L2 = SV.manyList(rec.a[it.id]); const ex = (it.x||[]).includes(it.o[i]);
+        if(L2.includes(i)) L2 = L2.filter(x=> x !== i);
+        else if(ex) L2 = [i];
+        else L2 = L2.filter(x=> !(it.x||[]).includes(it.o[x])).concat(i).sort((p,q)=> p-q);
+        rec.a[it.id] = L2.length ? L2.join(',') : undefined;
+      }
+      save(it.id);
+      $view.querySelectorAll('.opt').forEach(x=>{ const j = +x.dataset.i; x.classList.toggle('sel', it.k === 'one' ? rec.a[it.id] === j : SV.manyList(rec.a[it.id]).includes(j)); });
+      paintNext();
+    });
+  } else {
+    const ta = document.getElementById('ta'), cnt = document.getElementById('cnt'), no = document.getElementById('none');
+    const paint = ()=>{
+      const n = (ta.value||'').trim().length, ok = n >= SV.MIN_TEXT || no.checked;
+      cnt.textContent = no.checked ? '' : n+'자' + (n >= SV.MIN_TEXT ? ' ✓' : ' · '+SV.MIN_TEXT+'자 넘게 써 주세요');
+      cnt.className = 'cnt' + (n >= SV.MIN_TEXT ? ' ok' : '');
+      ta.disabled = no.checked; nextBtn.disabled = !ok;
+      why.textContent = ok ? '' : '👉 '+SV.MIN_TEXT+'자 넘게 쓰거나 \'쓸 내용이 없어요\'를 고르면 눌려요';
+    };
+    ta.oninput = ()=>{ rec.a[it.id] = ta.value; saveSoon(it.id); paint(); };
+    no.onchange = ()=>{ rec.none[it.id] = no.checked || undefined; if(no.checked){ rec.a[it.id] = undefined; ta.value = ''; } save(it.id); paint(); };
+    paint();
+  }
+}
+
+function missing(){
+  return qIdx().filter(i=>{ const it = ITEMS[i], v = rec.a[it.id];
+    if(it.k === 'text') return !(rec.none[it.id] || (v && String(v).trim().length >= SV.MIN_TEXT));
+    if(it.k === 'one') return typeof v !== 'number';
+    return SV.manyList(v).length === 0; });
+}
+function renderEnd(){
+  const L = qIdx(), miss = missing();
+  let h = '<p class="qt">마지막이에요!</p><p class="msg">'+L.length+'문항 가운데 '+(L.length - miss.length)+'문항에 답했어요.</p>';
+  if(miss.length){
+    h += '<p class="msg" style="color:#e65100;">건너뛴 문항이 있어요. 눌러서 다시 볼 수 있어요(건너뛰어도 제출할 수 있어요).</p><div class="skipped">' + miss.map(i=> '<button data-i="'+i+'">'+NUM[ITEMS[i].id]+'번</button>').join('') + '</div>';
+  }
+  h += '<div class="nav"><button class="btn" id="prev">‹ 이전</button><button class="btn ok" id="sub">제출하기</button></div>';
+  $view.innerHTML = h;
+  $view.querySelectorAll('.skipped button').forEach(b=> b.onclick = ()=>{ pos = +b.dataset.i; render(); });
+  document.getElementById('prev').onclick = ()=>{ pos = prevQ(ITEMS.length); render(); };
+  document.getElementById('sub').onclick = ()=>{
+    document.getElementById('mInfo').textContent = L.length+'문항 가운데 '+(L.length - miss.length)+'문항에 답했어요.';
+    document.getElementById('modal').style.display = 'flex';
+  };
+}
+document.getElementById('mNo').onclick = ()=>{ document.getElementById('modal').style.display = 'none'; };
+document.getElementById('mYes').onclick = async ()=>{
+  const b = document.getElementById('mYes'); b.disabled = true;
+  if(PREVIEW){ document.getElementById('modal').style.display = 'none'; done(); return; }
+  try{
+    Object.keys(saveT).forEach(id=>{ clearTimeout(saveT[id]); });
+    const a = {}; Object.keys(rec.a).forEach(k=>{ if(rec.a[k] !== undefined && rec.a[k] !== '') a[k] = rec.a[k]; });
+    const none = {}; Object.keys(rec.none).forEach(k=>{ if(rec.none[k]) none[k] = true; });
+    const now = Date.now();
+    await ref.update({ a, none, submitted:true, sub: now, sec: Math.round((now - (rec.st || now))/1000) });
+    rec.submitted = true;
+    document.getElementById('modal').style.display = 'none'; done();
+  }catch(e){ b.disabled = false; alert('제출하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
+};
+function done(){
+  $view.innerHTML = '<p class="qt" style="color:#2e7d32;">✓ 제출했어요</p><p class="msg">솔직하게 답해 줘서 고마워요! 여러분의 답은 다음 수업을 더 좋게 만드는 데 쓸게요.</p><div class="nav"><span></span><a class="btn" href="student.html" style="text-decoration:none;">목차로</a></div>';
+}
+</script>
+<script src="sdash.js"></script>
+</body>
+</html>

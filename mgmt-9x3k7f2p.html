@@ -198,7 +198,7 @@
   <div class="wrap2">
     <div class="top-card">
       <div class="tc-row"><h1><span class="cls-badge"><b id="viewClass"></b>반</span> 📐 2026 신도림중 수학 · 교사 <span class="tc-i" title="잠긴 단원은 이 반 학생들이 아직 들어갈 수 없어요. 오른쪽 버튼을 눌러 열고 잠글 수 있어요. (0단원 지오지브라 연습은 항상 열려 있어요)">ⓘ</span></h1></div>
-      <div class="tc-btns" id="tcBtns"><button class="editBtn" id="editBtn">🔁 반 변경</button></div>
+      <div class="tc-btns" id="tcBtns"><button class="editBtn" id="editBtn">🔁 반 변경</button><button class="editBtn" id="lockAllBtn" title="이 반의 모든 활동·점수 확인 카드를 잠그고 대단원을 접어요(📋 설문 카드는 그대로)">🔒 이 반 모두 잠그고 접기</button><button class="editBtn" id="lockAll58Btn" title="5~8반 모두 같은 처리">🔒 5~8반 모두</button></div>
       <div class="lockNote" style="display:none;">🔒 잠긴 단원은 이 반 학생들이 아직 들어갈 수 없어요. 오른쪽 버튼을 눌러 열고 잠글 수 있어요. (0단원 지오지브라 연습은 항상 열려 있어요)</div>
     </div>
     <div class="rp-box" id="rpBox">
@@ -282,6 +282,12 @@ const SECTIONS = [
         {n:26, label:'📊', title:'수행평가 점수 확인 - 확률 탐구 글쓰기', file:'tpa3-oyppv9j.html', q:'v=score'},   // 2026-11-02 학생은 studentpa4(읽기만), 교사 화면은 2부와 같음
         {n:93, label:'🔗', title:'8. 경우의 수와 확률 (Snorkl)', external:true, url:'https://student.snorkl.app/zjgcy8'},
         {n:94, label:'🔗', title:'8단원 마무리하기 (Snorkl)', external:true, url:'https://student.snorkl.app/mtsrde'}
+      ]}
+  ]},
+  /* 📋 2026-12-14 2학기 수업 되돌아보기 설문(선생님 결정: 확률과 방탈출 사이). 문항·결과는 반 묶음(1~4·5~8·9~12)별로 따로 */
+  { chapter:'📋 2학기 돌아보기', groups:[
+      { title:'', items:[
+        {n:60, label:'📋', title:'2학기 수학 수업 되돌아보기 - 설문', file:'tsv-q7m3k9.html'}
       ]}
   ]},
   /* 🧭 2026-11-05 방탈출 보드게임: 시작 전 안내(선생님 화면을 실시간으로 따라감) → 선생님이 [시작!] 누르면 그 회차 게임으로 */
@@ -527,7 +533,7 @@ function toggleUnit(n, row, btn){
    반마다 Firebase rooms/{반}__access/fold2/{대단원키} (2026-10-13 기본값 바꾸며 fold → fold2로 새로 시작) = true(펼침)/false(접힘)에 저장한다.
    선생님(mgmt-9x3k7f2p.html)이 접고 펴면 그 반 학생 목차(student.html)도 실시간으로 똑같이 바뀐다.
    저장된 값이 없는 대단원은 기본값(TOC_DEFAULT_CLOSED)을 따른다. */
-const TOC_DEFAULT_CLOSED = ch => !ch.includes('확률'); // 기본값(2026-10-13): VIII. 확률 단원만 펼치고 나머지는 접기
+const TOC_DEFAULT_CLOSED = ch => !ch.includes('확률') && !ch.includes('돌아보기');   // 📋 설문 묶음도 기본 펼침(12/14) // 기본값(2026-10-13): VIII. 확률 단원만 펼치고 나머지는 접기
 let tocFoldRemote = {};
 const foldKey = ch => sanitize(ch);
 function isChapterOpen(ch){ const k = foldKey(ch); return (k in tocFoldRemote) ? !!tocFoldRemote[k] : !TOC_DEFAULT_CLOSED(ch); }
@@ -654,6 +660,26 @@ document.getElementById('nextBtn').addEventListener('click', ()=>{
   msgEl.textContent = '';
   goToUnitPage(room);
 });
+/* 🔒 2026-12-14 시험 끝 정리(선생님 요청): 목차의 활동·수행평가 점수 확인 카드를 모두 잠그고 대단원을 접는다.
+   📋 2학기 돌아보기(설문, 60번)는 잠금 상태를 건드리지 않고 그 대단원만 펼친다. 0단원(지오지브라 연습)은 원래 항상 열림. */
+async function lockAllAndFold(classes){
+  const ns = new Set(); SECTIONS.forEach(sec=> sec.groups.forEach(g=> g.items.forEach(it=>{ if(it.n !== 0 && it.n !== 60) ns.add(it.n); })));
+  const label = classes.length === 1 ? classes[0]+'반' : classes.join('·')+'반';
+  if(!confirm(label+'의 활동·점수 확인 카드 '+ns.size+'개를 모두 잠그고 대단원을 접을까요?\n(📋 설문 카드는 그대로예요. 다시 열 때는 카드마다 열기를 눌러요.)')) return;
+  try{
+    ensureFirebaseApp(); await authReady();
+    for(const c of classes){
+      const up = {};
+      ns.forEach(n=> up['units/'+n] = false);
+      SECTIONS.forEach(sec=> up['fold2/'+foldKey(sec.chapter)] = sec.chapter.includes('돌아보기'));
+      await firebase.database().ref('rooms/'+sanitize(String(c))+'__access').update(up);
+    }
+    if(currentRoom && classes.map(String).includes(String(currentRoom))){ ns.forEach(n=> accessData[n] = false); try{ localStorage.setItem('mgmt_access_'+sanitize(currentRoom), JSON.stringify(accessData)); }catch(e){} renderUnitList(); }
+    alert('✓ '+label+' 모두 잠그고 접었어요.');
+  }catch(e){ alert('저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
+}
+document.getElementById('lockAllBtn').addEventListener('click', ()=>{ if(currentRoom) lockAllAndFold([currentRoom]); });
+document.getElementById('lockAll58Btn').addEventListener('click', ()=> lockAllAndFold([5,6,7,8]));
 document.getElementById('editBtn').addEventListener('click', ()=>{
   document.getElementById('page2').style.display='none';
   document.getElementById('page1').style.display='flex';

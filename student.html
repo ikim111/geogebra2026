@@ -189,7 +189,7 @@ function authReady(){
 try{ authReady().catch(()=>{}); }catch(e){}   // 🔌 DB 연결은 실제로 필요할 때 연다(동시 접속 한도)
 // n(단원번호) → 그 단원의 studentN.html이 쓰는 ACTIVITY_SUFFIX. 0단원(지오지브라 연습)은
 // 제출 기능이 없어서 목록에 없다 — 없는 단원은 완료뱃지를 표시하지 않는다.
-const ACTIVITY_SUFFIX = {1:'__isoc',2:'__perp',3:'__angbis',4:'__circum',5:'__incenter',6:'__extend',7:'__oc_practice7',8:'__assess_pa1',11:'__quad11',12:'__quad12s',13:'__quad12',14:'__quad14c',15:'__quad14',16:'__quad16',17:'__quad17',21:'__prob21',31:'__sim31',32:'__sim32c',34:'__sim34',35:'__sim35',36:'__sim36',37:'__sim37',38:'__sim38',39:'__sim39',40:'__sim40',41:'__top41',22:'__prob22',23:'__prob23',24:'__prob32',25:'__prob33'};
+const ACTIVITY_SUFFIX = {1:'__isoc',2:'__perp',3:'__angbis',4:'__circum',5:'__incenter',6:'__extend',7:'__oc_practice7',8:'__assess_pa1',11:'__quad11',12:'__quad12s',13:'__quad12',14:'__quad14c',15:'__quad14',16:'__quad16',17:'__quad17',21:'__prob21',31:'__sim31',32:'__sim32c',34:'__sim34',35:'__sim35',36:'__sim36',37:'__sim37',38:'__sim38',39:'__sim39',40:'__sim40',41:'__top41',22:'__prob22',23:'__prob23',24:'__prob32',25:'__prob33',60:'__survey'};
 // ⚠️ 새 단원(studentN.html)을 추가할 때마다 여기에도 그 단원의 ACTIVITY_SUFFIX를 꼭 넣어야 목록에 "✅ 완료"가 표시된다.
 function sanitize(s){ return (s||'').trim().replace(/[.#$\[\]\/\s]+/g,'_').slice(0,30) || 'x'; }
 
@@ -256,6 +256,12 @@ const SECTIONS = [
         {n:26, label:'📊', title:'수행평가 점수 확인 - 확률 탐구 글쓰기', file:'studentpa4.html'},
         {n:93, label:'🔗', title:'8. 경우의 수와 확률 (Snorkl)', external:true, url:'https://student.snorkl.app/zjgcy8'},
         {n:94, label:'🔗', title:'8단원 마무리하기 (Snorkl)', external:true, url:'https://student.snorkl.app/mtsrde'}
+      ]}
+  ]},
+  /* 📋 2026-12-14 2학기 수업 되돌아보기 설문(선생님 결정: 확률과 방탈출 사이). 문항·결과는 반 묶음(1~4·5~8·9~12)별로 따로 */
+  { chapter:'📋 2학기 돌아보기', groups:[
+      { title:'', items:[
+        {n:60, label:'📋', title:'2학기 수학 수업 되돌아보기 - 설문', file:'studentsv.html'}
       ]}
   ]},
   /* 🧭 2026-11-05 방탈출 보드게임: 시작 전 안내(선생님 화면을 실시간으로 따라감) → 선생님이 [시작!] 누르면 그 회차 게임으로 */
@@ -550,7 +556,7 @@ function showCompletionBadge(a, n, uid, profile){
    반마다 Firebase rooms/{반}__access/fold2/{대단원키} (2026-10-13 기본값 바꾸며 fold → fold2로 새로 시작) = true(펼침)/false(접힘)에 저장한다.
    선생님(mgmt-9x3k7f2p.html)이 접고 펴면 그 반 학생 목차(student.html)도 실시간으로 똑같이 바뀐다.
    저장된 값이 없는 대단원은 기본값(TOC_DEFAULT_CLOSED)을 따른다. */
-const TOC_DEFAULT_CLOSED = ch => !ch.includes('확률'); // 기본값(2026-10-13): VIII. 확률 단원만 펼치고 나머지는 접기
+const TOC_DEFAULT_CLOSED = ch => !ch.includes('확률') && !ch.includes('돌아보기');   // 📋 설문 묶음도 기본 펼침(12/14) // 기본값(2026-10-13): VIII. 확률 단원만 펼치고 나머지는 접기
 let tocFoldRemote = {};
 const foldKey = ch => sanitize(ch);
 function isChapterOpen(ch){ const k = foldKey(ch); return (k in tocFoldRemote) ? !!tocFoldRemote[k] : !TOC_DEFAULT_CLOSED(ch); }
