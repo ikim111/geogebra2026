@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>보드게임 (교사)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎲</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f5f9;margin:0;color:#222;}
+  header{background:#1a237e;color:#fff;padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  header h1{font-size:17px;margin:0;flex:1;}
+  header a{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;}
+  .wrap{max-width:1100px;margin:0 auto;padding:14px;}
+  .box{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:12px;border-left:5px solid #1565c0;}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .tab,.b{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:8px 14px;min-height:44px;font-weight:bold;font-size:14px;cursor:pointer;font-family:inherit;margin:3px 4px 3px 0;}
+  .tab.on,.b.main{background:#1565c0;color:#fff;}
+  .b.ok{background:#2e7d32;border-color:#2e7d32;color:#fff;}
+  .b.warn{border-color:#ef6c00;color:#ef6c00;}
+  .b.red{border-color:#c62828;color:#c62828;}
+  .b.on{background:#ef6c00;border-color:#ef6c00;color:#fff;}
+  select{font-size:15px;padding:6px 10px;border-radius:8px;}
+  .st{display:inline-block;font-weight:bold;padding:4px 10px;border-radius:8px;margin-left:8px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;}
+  .g{border:2px solid #ddd;border-radius:10px;padding:10px 12px;font-size:14px;}
+  .g h3{margin:0 0 6px;font-size:16px;color:#1a237e;}
+  .g.play{border-color:#1565c0;} .g.done{border-color:#2e7d32;}
+  .g ul{margin:4px 0;padding-left:18px;} .hint{font-size:13px;color:#666;}
+  body.tv .ctrl,body.tv .hideTv{display:none;} body.tv .g{font-size:20px;} body.tv .g h3{font-size:26px;} body.tv .grid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">🎲 보드게임 — 교사 화면</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
+<div class="wrap">
+  <div class="box ctrl"><div class="tabs" id="tabs"></div>
+    반 <select id="cls"></select> <span>지금 상태:</span><span class="st" id="st">-</span>
+    <div style="margin-top:8px">
+      <button class="b ok" data-c="run">▶ 시작 / 다시 진행</button>
+      <button class="b warn" data-c="pause">⏸ 모두 멈춤</button>
+      <button class="b red" data-c="end">🏁 끝내기</button>
+      <button class="b red" id="reset">↺ 처음으로 (모둠 판 비우기)</button>
+      <button class="b" id="tv">📺 TV 크게 보기</button>
+    </div>
+    <p class="hint">시작 전에도 학생은 모둠을 미리 고를 수 있어요. 멈춤이면 학생 버튼이 잠겨요. 처음으로는 기록을 지우지 않고 보관함으로 옮겨요. 학생 목차 카드 열기·잠그기는 교사 목차에서 해요.</p>
+  </div>
+  <div class="box"><h2 style="margin:0 0 8px;font-size:16px" id="sum">모둠 진행</h2><div class="grid" id="grid">불러오는 중…</div></div>
+</div>
+<script src="survey-core.js"></script>
+<script src="bgplay-core.js"></script>
+<script src="bg-climb.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+const E = BGP.esc;
+let gid = BGP.GAMES[qs.get('g')] ? qs.get('g') : Object.keys(BGP.GAMES)[0];
+let cls = qs.get('classNo') || '5';
+const $cls = document.getElementById('cls');
+for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.textContent=i+'반'; $cls.appendChild(o); }
+$cls.value = cls; $cls.onchange = ()=>{ cls = $cls.value; load(); };
+const ST = { wait:['⏳ 시작 전','#757575'], run:['▶ 진행 중','#2e7d32'], pause:['⏸ 멈춤','#ef6c00'], end:['🏁 끝남','#c62828'] };
+function tabs(){
+  document.getElementById('tabs').innerHTML = Object.keys(BGP.GAMES).map(k=>'<button class="tab'+(k===gid?' on':'')+'" data-k="'+k+'">'+E(BGP.GAMES[k].title)+'</button>').join('');
+  document.querySelectorAll('.tab').forEach(b=> b.onclick = ()=>{ gid = b.dataset.k; tabs(); load(); });
+}
+document.getElementById('tv').onclick = ()=> document.body.classList.toggle('tv');
+let offs = [], db = null, ctlRef = null, gRef = null, cur = {};
+async function load(){
+  const G = BGP.GAMES[gid];
+  document.getElementById('ttl').textContent = G.title+' — 교사 화면';
+  document.getElementById('pv').href = 'bgplay.html?g='+gid+'&preview=1';
+  db = db || await SV.db();
+  offs.forEach(f=>f()); offs = [];
+  const base = BGP.base(cls);
+  ctlRef = db.ref(base+'/control/'+gid); gRef = db.ref(base+'/'+gid+'/groups');
+  const c1 = s=>{ const v = s.val()||{st:'wait'}; const t = ST[v.st]||ST.wait; const el = document.getElementById('st'); el.textContent = t[0]; el.style.background = t[1]+'22'; el.style.color = t[1]; };
+  const c2 = s=>{ cur = s.val()||{}; draw(); };
+  ctlRef.on('value', c1); gRef.on('value', c2);
+  offs.push(()=> ctlRef.off('value', c1), ()=> gRef.off('value', c2));
+}
+function draw(){
+  const ks = Object.keys(cur).filter(k=>cur[k]).sort((a,b)=>+a-+b);
+  let people = 0; ks.forEach(k=> people += Object.keys(cur[k].players||{}).length);
+  document.getElementById('sum').textContent = '모둠 진행 — '+ks.length+'모둠, '+people+'명';
+  if(!ks.length){ document.getElementById('grid').innerHTML = '<p class="hint">아직 들어온 모둠이 없어요.</p>'; return; }
+  document.getElementById('grid').innerHTML = ks.map(k=>{
+    const g = cur[k], P = g.players||{};
+    const ph = g.phase==='done' ? '🏆 끝' : g.phase==='play' ? '🎲 게임 중' : '⏳ 기다리는 중';
+    const names = (g.order && g.order.length ? g.order : Object.keys(P)).filter(x=>P[x]);
+    let h = '<div class="g '+(g.phase||'')+'"><h3>'+k+'모둠 <small style="font-size:13px;color:#666">'+ph+'</small></h3><ul>';
+    names.forEach((x,i)=>{
+      const turn = g.phase==='play' && g.order && g.order[g.turn]===x;
+      const score = g.s && g.s.claimed ? ' 🚩'+Object.values(g.s.claimed).filter(v=>v===x).length : '';
+      h += '<li'+(turn?' style="font-weight:bold;color:#1565c0"':'')+'>'+(turn?'👉 ':'')+E(P[x].no)+'번 '+E(P[x].name)+score+(g.winner===x?' 🏆':'')+'</li>';
+    });
+    h += '</ul>';
+    if(g.log && g.log.length) h += '<div class="hint">'+E(g.log[g.log.length-1])+'</div>';
+    h += '<div class="hideTv"><button class="b red" data-x="'+k+'">이 모둠만 비우기</button></div></div>';
+    return h;
+  }).join('');
+  document.querySelectorAll('[data-x]').forEach(b=> b.onclick = ()=> archive([b.dataset.x]));
+}
+document.querySelectorAll('[data-c]').forEach(b=> b.onclick = ()=>{
+  const st = b.dataset.c;
+  if(st==='end' && !confirm('게임을 끝낼까요? 학생 화면이 모두 닫혀요.')) return;
+  const v = { st, at: Date.now() }; if(st==='run') v.startAt = Date.now();
+  ctlRef.update(v);
+});
+/* 처음으로·모둠 비우기: 지우지 않고 archive/{시각}으로 옮긴 뒤 판에서 뺀다 */
+async function archive(list){
+  if(!confirm((list ? list[0]+'모둠을' : '모든 모둠 판을')+' 비울까요? (기록은 보관함으로 옮겨져요)')) return;
+  const ks = list || Object.keys(cur); if(!ks.length) return;
+  const stamp = Date.now(), up = {};
+  ks.forEach(k=>{ up['archive/'+stamp+'/'+k] = cur[k]; up['groups/'+k] = null; });
+  try{ await db.ref(BGP.base(cls)+'/'+gid).update(up); }catch(e){ alert('옮기기에 실패해서 비우지 않았어요.'); }
+}
+document.getElementById('reset').onclick = ()=> archive(null);
+tabs(); load();
+</script>
+<script src="tdash.js"></script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>보드게임</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎲</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;margin:0;color:#222;line-height:1.5;}
+  header{color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:640px;margin:0 auto;}
+  header h1{font-size:18px;margin:0;flex:1;}
+  header a{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;}
+  .me{font-size:13px;opacity:.9;}
+  .wrap{max-width:640px;margin:0 auto;padding:0 12px 40px;}
+  .card{background:#fff;border-radius:14px;overflow:hidden;margin-bottom:12px;}
+  .card .band{height:6px;background:#8d6e63;}
+  .card .in{padding:14px 16px 16px;}
+  .card h2{font-size:16px;margin:0 0 8px;color:#1a237e;}
+  ol{margin:0;padding-left:22px;font-size:14.5px;} ol li{margin:3px 0;}
+  .b{display:inline-flex;align-items:center;justify-content:center;border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:8px 14px;min-height:46px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer;margin:4px 6px 4px 0;}
+  .b.main{background:#1565c0;color:#fff;}
+  .b.ok{background:#2e7d32;border-color:#2e7d32;color:#fff;}
+  .b:disabled,.b[disabled]{border:2px dashed #bbb !important;background:#fff !important;color:#999 !important;cursor:default;}
+  .grps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .grps .b{margin:0;flex-direction:column;min-height:64px;}
+  .grps .b small{font-weight:normal;font-size:12px;}
+  .act p{margin:6px 0;font-size:15px;}
+  .log{font-size:13px;color:#555;margin:8px 0 0;padding-left:18px;}
+  .cover{color:#fff;text-align:center;padding:40px 16px;font-size:16px;}
+  .win{background:#e8f5e9;border:2px solid #2e7d32;border-radius:10px;padding:10px;text-align:center;font-weight:bold;color:#2e7d32;margin-bottom:8px;}
+  .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
+  .hint{font-size:13px;color:#666;}
+</style>
+<style id="gcss"></style>
+</head>
+<body>
+<div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 혼자서 두 사람 몫을 번갈아 해 볼 수 있고, 저장되지 않아요</div>
+<header><h1 id="ttl">🎲 보드게임</h1><span class="me" id="me"></span><a href="student.html">목차</a></header>
+<div class="wrap" id="view"><div class="cover">불러오는 중…</div></div>
+<script src="survey-core.js"></script>
+<script src="bgplay-core.js"></script>
+<script src="bg-climb.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.get('preview') === '1';
+const GID = qs.get('g') || 'climb';
+const G = BGP.GAMES[GID];
+const E = BGP.esc;
+let prof = null;
+try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+if(qs.get('classNo')) prof = { classNo: qs.get('classNo'), number: qs.get('number')||'', name: qs.get('name')||'' };
+if(PREVIEW) prof = { classNo:'5', number:'0', name:'미리보기' };
+const $v = document.getElementById('view');
+const card = (t,b)=> '<div class="card"><div class="band"></div><div class="in">'+(t?'<h2>'+t+'</h2>':'')+b+'</div></div>';
+function cover(m){ $v.innerHTML = '<div class="cover">'+m+'</div>'; }
+let ME = null, ctl = { st:'wait' }, groups = {}, myGrp = null, gRoot = null;
+
+/* 미리보기용 가짜 저장소: 혼자 두 사람(0번·99번) 몫을 번갈아 한다 */
+function fakeRef(val){
+  const subs = [];
+  const r = { v: val,
+    on(_, cb){ subs.push(cb); cb({ val:()=> r.v }); },
+    off(){}, once(){ return Promise.resolve({ val:()=> r.v }); },
+    transaction(fn){ const nx = fn(r.v==null?null:JSON.parse(JSON.stringify(r.v))); if(nx!==undefined){ r.v = nx; subs.forEach(cb=> cb({ val:()=> r.v })); } return Promise.resolve(); },
+    child(){ return r; }, set(v){ r.v=v; subs.forEach(cb=> cb({ val:()=> r.v })); return Promise.resolve(); } };
+  return r;
+}
+
+(async function init(){
+  if(!G){ cover('없는 게임이에요.<br><br><a class="b main" href="student.html">목차로</a>'); return; }
+  document.title = G.title; document.getElementById('ttl').textContent = G.title;
+  document.getElementById('gcss').textContent = G.css || '';
+  if(!prof || !prof.classNo || !prof.name){ cover('목차에서 반·번호·이름으로 들어온 뒤 다시 눌러 주세요.<br><br><a class="b main" href="student.html">목차로</a>'); return; }
+  document.getElementById('me').textContent = prof.classNo+'반 '+prof.number+'번 '+prof.name;
+  ME = BGP.keyOf(prof);
+  if(PREVIEW){
+    document.getElementById('pvBar').style.display = '';
+    ctl = { st:'run' };
+    const other = '99_친구';
+    const g = { players:{}, order:[ME, other], phase:'play', turn:0 };
+    g.players[ME] = { no:'0', name:'미리보기', at:Date.now() }; g.players[other] = { no:'99', name:'친구', at:Date.now() };
+    g.s = G.init(g.order);
+    myGrp = 1; groups = { 1: g };
+    const ref = fakeRef(g);
+    ref.on('value', s=>{ groups[1] = s.val(); render(ref, true); });
+    return;
+  }
+  try{
+    const db = await SV.db(); const cls = SV.sanitize(prof.classNo);
+    const open = (await db.ref('rooms/'+cls+'__access/units/'+G.n).once('value')).val();
+    if(open !== true){ cover('🔒 선생님이 열어 주면 들어갈 수 있어요.'); return; }
+    const base = BGP.base(prof.classNo);
+    gRoot = db.ref(base+'/'+GID+'/groups');
+    db.ref(base+'/control/'+GID).on('value', s=>{ ctl = s.val() || { st:'wait' }; render(); });
+    gRoot.on('value', s=>{
+      groups = s.val() || {};
+      myGrp = null;
+      Object.keys(groups).forEach(k=>{ if(groups[k] && groups[k].players && groups[k].players[ME]) myGrp = k; });
+      render();
+    });
+  }catch(e){ cover('연결이 잘 안 돼요. 인터넷을 확인하고 새로고침해 주세요.'); }
+})();
+
+function rulesCard(open){ return '<details'+(open?' open':'')+' class="card"><summary style="padding:12px 16px;font-weight:bold;color:#1a237e;cursor:pointer;">📜 규칙 보기</summary><div class="in" style="padding-top:0"><ol>'+G.rules.map(x=>'<li>'+E(x)+'</li>').join('')+'</ol></div></details>'; }
+
+function render(pvRef, pv){
+  if(!pv && ctl.st === 'end'){ cover('🏁 선생님이 게임을 끝냈어요.<br>소감을 쓰러 가 볼까요?<br><br><a class="b main" href="student.html">목차로</a>'); return; }
+  if(!pv && ctl.st !== 'run' && ctl.st !== 'pause' && !myGrp){ /* 시작 전에도 모둠은 미리 고를 수 있게 */ }
+  if(!myGrp){ lobbyPick(); return; }
+  const ref = pv ? pvRef : gRoot.child(String(myGrp));
+  const g = groups[myGrp];
+  if(!g){ lobbyPick(); return; }
+  if(g.phase === 'lobby'){ lobbyWait(ref, g); return; }
+  // 게임 화면
+  let top = '';
+  if(!pv && ctl.st === 'pause') top = '<div class="win" style="background:#fff3e0;border-color:#ef6c00;color:#e65100">⏸ 선생님이 잠깐 멈췄어요. 화면을 보세요.</div>';
+  if(g.phase === 'done') top += '<div class="win">🏆 '+E(g.players[g.winner].no)+'번 '+E(g.players[g.winner].name)+' 승리!</div>';
+  $v.innerHTML = card(myGrp+'모둠', top+'<div id="game"></div>'+(g.log&&g.log.length?'<ul class="log">'+g.log.slice().reverse().map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'')
+     + (g.phase==='done' ? '<button class="b main" id="again">🔁 이 모둠으로 다시 하기</button>' : ''))
+     + rulesCard(false);
+  const box = document.getElementById('game');
+  const playing = g.phase === 'play' && (pv || ctl.st === 'run');
+  // 미리보기는 지금 차례인 사람이 '나'
+  const me = pv ? g.order[g.turn] : ME;
+  const A = {
+    html: h => { box.innerHTML = h; if(!playing) box.querySelectorAll('button').forEach(b=> b.disabled = true); },
+    on: (a, fn) => box.querySelectorAll('[data-a="'+a+'"]').forEach(el=> el.onclick = ()=>{ if(playing) fn(el); }),
+    tx: fn => BGP.tx(ref, fn)
+  };
+  G.view(g, me, A);
+  const ag = document.getElementById('again');
+  if(ag) ag.onclick = ()=> BGP.tx(ref, g2=>{ if(g2.phase!=='done') return; g2.phase='lobby'; g2.log=[]; g2.s=null; g2.winner=null; return g2; });
+}
+
+function lobbyPick(){
+  let h = '<p class="hint">우리 모둠 번호를 눌러 들어가요. 같은 모둠 친구들이 다 들어오면 시작해요.</p><div class="grps">';
+  for(let i=1;i<=BGP.MAX_GROUP;i++){
+    const g = groups[i], n = g && g.players ? Object.keys(g.players).length : 0;
+    const busy = g && g.phase && g.phase !== 'lobby';
+    h += '<button class="b'+(n?' main':'')+'" data-g="'+i+'"'+(busy||n>=G.max?' disabled':'')+'>'+i+'모둠<small>'+(busy?'게임 중':n+'/'+G.max+'명')+'</small></button>';
+  }
+  h += '</div>';
+  if(ctl.st !== 'run') h += '<p class="hint" style="margin-top:10px">⏳ 아직 선생님이 시작하지 않았어요. 모둠은 미리 골라 둘 수 있어요.</p>';
+  $v.innerHTML = card('👥 모둠 고르기', h) + rulesCard(true);
+  $v.querySelectorAll('[data-g]').forEach(b=> b.onclick = ()=> join(b.dataset.g));
+}
+
+function join(n){
+  gRoot.child(String(n)).transaction(cur=>{
+    const g = cur || { phase:'lobby', turn:0, players:{} };
+    g.players = g.players || {};
+    if(g.phase !== 'lobby' || Object.keys(g.players).length >= G.max) return; // 취소
+    g.players[ME] = { no: prof.number, name: prof.name, at: Date.now() };
+    return g;
+  });
+}
+
+function lobbyWait(ref, g){
+  const ks = Object.keys(g.players||{}).sort((a,b)=> (+g.players[a].no||0)-(+g.players[b].no||0));
+  const n = ks.length, run = ctl.st === 'run';
+  let h = '<p>들어온 친구 '+n+'명 (게임은 '+G.min+'~'+G.max+'명)</p><ol>'+ks.map(k=>'<li>'+E(g.players[k].no)+'번 '+E(g.players[k].name)+'</li>').join('')+'</ol>';
+  h += '<div style="margin-top:10px">';
+  h += '<button class="b ok" id="go"'+(n>=G.min && run?'':' disabled')+'>▶ 게임 시작</button>';
+  h += '<button class="b" id="out">모둠 나가기</button></div>';
+  if(!run) h += '<p class="hint">👉 선생님이 시작하면 [게임 시작]이 눌려요.</p>';
+  else if(n < G.min) h += '<p class="hint">👉 '+G.min+'명 이상 모이면 시작할 수 있어요.</p>';
+  h += '<p class="hint">순서는 번호가 작은 사람부터예요.</p>';
+  $v.innerHTML = card(myGrp+'모둠 — 친구 기다리는 중', h) + rulesCard(true);
+  document.getElementById('go').onclick = ()=> BGP.tx(ref, g2=>{
+    if(g2.phase !== 'lobby') return;
+    g2.order = Object.keys(g2.players).sort((a,b)=> (+g2.players[a].no||0)-(+g2.players[b].no||0));
+    if(g2.order.length < G.min) return;
+    g2.turn = 0; g2.turns = 0; g2.log = []; g2.s = G.init(g2.order); g2.phase = 'play'; g2.startAt = Date.now();
+    return g2;
+  });
+  document.getElementById('out').onclick = ()=> BGP.tx(ref, g2=>{ if(g2.phase !== 'lobby') return; delete g2.players[ME]; if(!Object.keys(g2.players).length) return null; return g2; });
+}
+</script>
+<script src="sdash.js"></script>
+</body>
+</html>
