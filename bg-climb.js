@@ -34,7 +34,7 @@
            '💡 길 길이가 왜 다를까? 두 주사위 합의 경우의 수를 떠올려 보세요.'],
     init(order){ const pos = {}; order.forEach(k=> pos[k] = {}); return { pos, claimed:{}, temp:null, dice:null, stage:'roll' }; },
     view(g, me, A){
-      const s = g.s, E = BGP.esc, myTurn = g.order[g.turn] === me, cur = g.order[g.turn];
+      const s = g.s, E = BGP.esc, myTurn = g.phase === 'play' && g.order[g.turn] === me, cur = g.order[g.turn];
       const col = k => COLORS[g.order.indexOf(k) % 6];
       let h = '<div class="board">';
       SUMS.forEach(sum=>{
@@ -50,7 +50,7 @@
       });
       h += '</div><div class="who">'+g.order.map(k=>'<span style="border-color:'+col(k)+'"><i style="background:'+col(k)+'"></i>'+E(g.players[k].no)+'번 '+E(g.players[k].name)+' 🚩'+Object.values(s.claimed).filter(x=>x===k).length+'</span>').join('')+'</div>';
       h += '<div class="act">';
-      if(!myTurn) h += '<p>⏳ '+E(g.players[cur].no)+'번 '+E(g.players[cur].name)+' 차례예요.</p>';
+      if(!myTurn && g.phase === 'play') h += '<p>⏳ '+E(g.players[cur].no)+'번 '+E(g.players[cur].name)+' 차례예요.</p>';
       if(s.dice) h += '<p class="dice">'+s.dice.map(d=>'<span>'+d+'</span>').join('')+'</p>';
       if(myTurn && s.stage === 'roll') h += '<button class="b main" data-a="roll">🎲 주사위 굴리기</button>';
       if(myTurn && s.stage === 'pick'){
