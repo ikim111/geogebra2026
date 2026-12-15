@@ -75,6 +75,9 @@
         BGP.addLog(g2, g2.players[me].no+'번: 멈추고 저장 ✋');
         t.temp=null; t.dice=null; t.stage='roll';
         if(Object.values(t.claimed).filter(x=>x===me).length >= 3){ g2.phase='done'; g2.winner=me; }
+        else if(SUMS.every(n=> t.claimed[n] != null)){ // 5~6명이면 길이 모두 차지되어도 3개가 안 될 수 있음 → 가장 많이 차지한 사람 승리(GPT 검토 12-15)
+          const cnt = k=> Object.values(t.claimed).filter(x=>x===k).length; let w = me; g2.order.forEach(k=>{ if(cnt(k) > cnt(w)) w = k; });
+          g2.phase='done'; g2.winner=w; }
         else BGP.nextTurn(g2);
         return g2; }));
     },
