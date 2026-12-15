@@ -34,7 +34,7 @@
 </style>
 </head>
 <body>
-<header><h1 id="ttl">🎲 보드게임 — 교사 화면</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
+<header><h1 id="ttl">🎲 보드게임 — 교사 화면</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a id="fb" href="tbg-m4q8z2.html">💬 소감 모아 보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
 <div class="wrap">
   <div class="box ctrl"><div class="tabs" id="tabs"></div>
     반 <select id="cls"></select> <span>지금 상태:</span><span class="st" id="st">-</span>
@@ -73,6 +73,7 @@ async function load(){
   const G = BGP.GAMES[gid];
   document.getElementById('ttl').textContent = G.title+' — 교사 화면';
   document.getElementById('pv').href = 'bgplay.html?g='+gid+'&preview=1';
+  document.getElementById('fb').href = 'tbg-m4q8z2.html?g='+({row:'sixnimmt',grid:'lucky',climb:'cantstop'}[gid]||'');
   db = db || await SV.db();
   offs.forEach(f=>f()); offs = [];
   const base = BGP.base(cls);

@@ -102,7 +102,7 @@ function fakeRef(val){
   }
   try{
     const db = await SV.db(); const cls = SV.sanitize(prof.classNo);
-    const open = (await db.ref('rooms/'+cls+'__access/units/'+G.n).once('value')).val();
+    const open = (await db.ref('rooms/'+cls+'__access/units/'+(G.gate||G.n)).once('value')).val();
     if(open !== true){ cover('🔒 선생님이 열어 주면 들어갈 수 있어요.'); return; }
     const base = BGP.base(prof.classNo);
     gRoot = db.ref(base+'/'+GID+'/groups');
