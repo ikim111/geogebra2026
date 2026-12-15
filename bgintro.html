@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>보드게임 활동</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎲</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;margin:0;color:#222;line-height:1.6;}
+  header{color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:640px;margin:0 auto;}
+  header h1{font-size:18px;margin:0;flex:1;}
+  header a{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;}
+  .who{font-size:13px;opacity:.9;}
+  .wrap{max-width:640px;margin:0 auto;padding:0 12px 40px;}
+  .card{background:#fff;border-radius:14px;overflow:hidden;margin-bottom:12px;}
+  .card .band{height:6px;background:#8d6e63;}
+  .card .in{padding:14px 18px 16px;}
+  .card h2{font-size:16px;margin:0 0 6px;color:#1a237e;}
+  .card p{margin:0;font-size:15px;}
+  ol{margin:0;padding-left:22px;font-size:15px;} ol li{margin:3px 0;}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  .btn{display:inline-flex;align-items:center;border:2px solid #1565c0;background:#1565c0;color:#fff;border-radius:10px;padding:10px 16px;min-height:46px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer;text-decoration:none;}
+  .btn.ok{background:#2e7d32;border-color:#2e7d32;}
+  .btn:disabled{border:2px dashed #bbb;background:#fff;color:#999;cursor:default;}
+  label{display:block;font-size:15px;font-weight:bold;margin:10px 0 4px;}
+  textarea{width:100%;min-height:80px;border:2px solid #cfd3dc;border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;resize:vertical;}
+  textarea:focus{outline:none;border-color:#1565c0;}
+  .nav{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:10px;}
+  .st{font-size:13px;color:#666;} .st.ok{color:#2e7d32;font-weight:bold;}
+  .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
+  .msg{color:#fff;text-align:center;padding:40px 16px;font-size:15px;}
+</style>
+</head>
+<body>
+<div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 소감은 저장되지 않아요</div>
+<header><h1 id="ttl">🎲 보드게임 활동</h1><span class="who" id="who"></span><a href="student.html">목차</a></header>
+<div class="wrap" id="view"><div class="msg">불러오는 중…</div></div>
+<script src="bg-data.js"></script>
+<script src="survey-core.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.get('preview') === '1';
+const G = BG[qs.get('g')];
+let prof = null;
+try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+if(qs.get('classNo')) prof = { classNo: qs.get('classNo'), number: qs.get('number')||'', name: qs.get('name')||'' };
+if(PREVIEW) prof = { classNo:'5', number:'0', name:'미리보기' };
+const $v = document.getElementById('view');
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fail(m){ $v.innerHTML = '<div class="msg">'+m+'<br><br><a class="btn" href="student.html">목차로</a></div>'; }
+function card(title, body){ return '<div class="card"><div class="band"></div><div class="in"><h2>'+title+'</h2>'+body+'</div></div>'; }
+let ref = null;
+(async function init(){
+  if(PREVIEW) document.getElementById('pvBar').style.display = '';
+  if(!G){ fail('없는 활동이에요.'); return; }
+  document.title = G.name; document.getElementById('ttl').textContent = G.icon+' '+G.name;
+  if(!prof || !prof.classNo || !prof.name){ fail('목차에서 반·번호·이름으로 들어온 뒤 다시 눌러 주세요.'); return; }
+  document.getElementById('who').textContent = prof.classNo+'반 '+prof.number+'번 '+prof.name;
+  let rec = {};
+  if(!PREVIEW){
+    try{
+      const db = await SV.db(); const cls = SV.sanitize(prof.classNo);
+      const open = (await db.ref('rooms/'+cls+'__access/units/'+G.n).once('value')).val();
+      if(open !== true){ fail('🔒 선생님이 열어 주면 들어갈 수 있어요.'); return; }
+      ref = db.ref('rooms/'+cls+'__bgame/students/'+SV.sanitize(prof.number)+'_'+SV.sanitize(prof.name)+'/'+qs.get('g'));
+      rec = (await ref.once('value')).val() || {};
+    }catch(e){ fail('연결이 잘 안 돼요. 인터넷을 확인하고 새로고침해 주세요.'); return; }
+  }
+  let h = '';
+  h += card('🎲 어떤 게임?', '<p>'+esc(G.what)+'</p>');
+  h += card('👥 인원 · 시간 · 준비물', '<p>'+esc(G.info)+'</p>');
+  h += card('📜 하는 방법', '<ol>'+G.how.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><div class="btns">'+(G.play?'<a class="btn" target="_blank" rel="noopener" href="'+esc(G.play)+'">🎮 보드게임 아레나에서 하기 ↗</a>':'')+'<a class="btn" target="_blank" rel="noopener" href="'+esc(G.video)+'">▶ 규칙 영상 ↗</a></div>');
+  h += card('🔢 게임 속 수학', '<p>'+esc(G.math)+'</p>');
+  h += card('✍️ 해 보고 나서 (소감)', G.q.map((q,i)=>'<label for="a'+(i+1)+'">'+(i+1)+'. '+esc(q)+'</label><textarea id="a'+(i+1)+'" placeholder="2~3줄로 써 보세요">'+esc(rec['a'+(i+1)]||'')+'</textarea>').join('')
+       + '<div class="nav"><span class="st" id="st">'+(rec.at?'✓ 저장됨':'')+'</span><button class="btn ok" id="save">저장하기</button></div>');
+  $v.innerHTML = h;
+  if(rec.at) document.getElementById('st').className = 'st ok';
+  document.getElementById('save').onclick = async ()=>{
+    const st = document.getElementById('st');
+    const a1 = document.getElementById('a1').value.trim(), a2 = document.getElementById('a2').value.trim();
+    if(!a1 && !a2){ st.className='st'; st.textContent='한 칸 이상 써 주세요'; return; }
+    if(PREVIEW){ st.className='st ok'; st.textContent='(미리보기라 저장 안 함)'; return; }
+    try{ await ref.update({ a1, a2, no: prof.number, name: prof.name, at: Date.now() }); st.className='st ok'; st.textContent='✓ 저장됨'; }
+    catch(e){ st.className='st'; st.textContent='저장이 안 됐어요. 다시 눌러 주세요'; }
+  };
+})();
+</script>
+<script src="sdash.js"></script>
+</body>
+</html>

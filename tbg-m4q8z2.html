@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>보드게임 활동 (교사)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎲</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f5f9;margin:0;color:#222;}
+  header{background:#1a237e;color:#fff;padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  header h1{font-size:17px;margin:0;flex:1;}
+  header a{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;}
+  .wrap{max-width:1000px;margin:0 auto;padding:14px;}
+  .box{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:12px;border-left:5px solid #1565c0;}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .tab{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:8px 12px;font-weight:bold;font-size:14px;cursor:pointer;font-family:inherit;}
+  .tab.on{background:#1565c0;color:#fff;}
+  select{font-size:15px;padding:6px 10px;border-radius:8px;}
+  table{border-collapse:collapse;width:100%;font-size:14px;} th,td{border:1px solid #ddd;padding:7px 8px;text-align:left;vertical-align:top;} th{background:#f5f6fa;}
+  td.n{width:60px;text-align:center;} .empty{color:#e65100;}
+</style>
+</head>
+<body>
+<header><h1>🎲 보드게임 활동 — 소감 모아 보기</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
+<div class="wrap">
+  <div class="box"><div class="tabs" id="tabs"></div>
+    반 <select id="cls"></select> <span id="sum" style="margin-left:10px;font-size:14px;color:#555;"></span></div>
+  <div class="box"><table><thead><tr><th class="n">번호</th><th>이름</th><th id="h1">1</th><th id="h2">2</th></tr></thead><tbody id="tb"><tr><td colspan="4">불러오는 중…</td></tr></tbody></table></div>
+</div>
+<script src="bg-data.js"></script>
+<script src="survey-core.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+let g = BG[qs.get('g')] ? qs.get('g') : 'rummikub';
+let cls = qs.get('classNo') || '5';
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $cls = document.getElementById('cls');
+for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.textContent=i+'반'; $cls.appendChild(o); }
+$cls.value = cls; $cls.onchange = ()=>{ cls = $cls.value; load(); };
+function tabs(){
+  document.getElementById('tabs').innerHTML = Object.keys(BG).map(k=>'<button class="tab'+(k===g?' on':'')+'" data-k="'+k+'">'+BG[k].icon+' '+esc(BG[k].name)+'</button>').join('');
+  document.querySelectorAll('.tab').forEach(b=> b.onclick = ()=>{ g = b.dataset.k; tabs(); load(); });
+}
+let off = null;
+async function load(){
+  const G = BG[g];
+  document.getElementById('pv').href = 'bgintro.html?g='+g+'&preview=1';
+  document.getElementById('h1').textContent = '1. '+G.q[0]; document.getElementById('h2').textContent = '2. '+G.q[1];
+  const db = await SV.db();
+  if(off) off();
+  const ref = db.ref('rooms/'+SV.sanitize(cls)+'__bgame/students');
+  const cb = snap=>{
+    const rows = []; snap.forEach(s=>{ const v = (s.val()||{})[g]; if(v) rows.push(v); });
+    rows.sort((a,b)=> (+a.no||0)-(+b.no||0));
+    document.getElementById('sum').textContent = '쓴 학생 '+rows.length+'명';
+    document.getElementById('tb').innerHTML = rows.length ? rows.map(r=>'<tr><td class="n">'+esc(r.no)+'</td><td>'+esc(r.name)+'</td><td>'+(r.a1?esc(r.a1):'<span class="empty">비어 있음</span>')+'</td><td>'+(r.a2?esc(r.a2):'<span class="empty">비어 있음</span>')+'</td></tr>').join('') : '<tr><td colspan="4">아직 쓴 학생이 없어요.</td></tr>';
+  };
+  ref.on('value', cb); off = ()=> ref.off('value', cb);
+}
+tabs(); load();
+</script>
+<script src="tdash.js"></script>
+</body>
+</html>
