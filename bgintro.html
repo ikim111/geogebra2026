@@ -10,12 +10,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
   *{box-sizing:border-box;}
-  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;margin:0;color:#222;line-height:1.6;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f6f8;margin:0;color:#222;line-height:1.6;}
   header{color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:640px;margin:0 auto;}
   header h1{font-size:18px;margin:0;flex:1;}
   header a{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;}
   .who{font-size:13px;opacity:.9;}
-  .wrap{max-width:640px;margin:0 auto;padding:0 12px 40px;}
+  .wrap{max-width:640px;margin:0 auto;padding:16px 12px 40px;}
   .card{background:#fff;border-radius:14px;overflow:hidden;margin-bottom:12px;}
   .card .band{height:6px;background:#8d6e63;}
   .card .in{padding:14px 18px 16px;}
@@ -33,11 +33,18 @@
   .st{font-size:13px;color:#666;} .st.ok{color:#2e7d32;font-weight:bold;}
   .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
   .msg{color:#fff;text-align:center;padding:40px 16px;font-size:15px;}
+
+  /* 2026-12-15 다른 활동 화면(student1 등)과 같은 틀: 위 고정 띠 + 가운데 제목 + 왼쪽 🏠 (선생님 요청) */
+  #stickyBar{position:sticky;top:0;z-index:400;background:#1a237e;border-bottom:1px solid #0d1450;padding:8px 16px 10px;display:flex;flex-direction:column;gap:6px;}
+  #unitTitleBar{font-size:13.5px;font-weight:bold;color:#fff;background:rgba(255,255,255,.12);border-radius:8px;padding:7px 14px;text-align:center;letter-spacing:.2px;}
+  .bgchip{display:inline-block;background:#8d6e63;color:#fff;border-radius:10px;padding:1px 9px;margin-right:8px;font-size:12.5px;vertical-align:middle;}
+  .sticky-controls{display:flex;align-items:center;gap:12px;color:#e8eaed;font-size:13px;}
+  .pv{text-align:center;font-size:12.5px;font-weight:bold;color:#0052a3;background:#e8f0fe;border-bottom:1px solid #b3d1ff;padding:8px;}
 </style>
 </head>
 <body>
 <div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 소감은 저장되지 않아요</div>
-<header><h1 id="ttl">🎲 보드게임 활동</h1><span class="who" id="who"></span><a href="student.html">목차</a></header>
+<div id="stickyBar"><div id="unitTitleBar"><span class="bgchip">🎲 보드게임</span><span id="ttl">🎲 보드게임 활동</span></div><div class="sticky-controls"><a href="student.html" title="과제 목록으로" style="flex:0 0 auto;font-size:16px;text-decoration:none;color:#e8eaed;background:#2a2e33;border:1px solid #444;border-radius:6px;padding:6px 10px;">🏠</a><span class="who" id="who"></span></div></div>
 <div class="wrap" id="view"><div class="msg">불러오는 중…</div></div>
 <script src="bg-data.js"></script>
 <script src="survey-core.js"></script>
