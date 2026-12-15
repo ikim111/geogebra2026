@@ -52,6 +52,7 @@
 <script src="survey-core.js"></script>
 <script src="bgplay-core.js"></script>
 <script src="bg-climb.js"></script>
+<script src="bg-row.js"></script>
 <script>
 const qs = new URLSearchParams(location.search);
 const E = BGP.esc;
@@ -91,8 +92,10 @@ function draw(){
     const names = (g.order && g.order.length ? g.order : Object.keys(P)).filter(x=>P[x]);
     let h = '<div class="g '+(g.phase||'')+'"><h3>'+k+'모둠 <small style="font-size:13px;color:#666">'+ph+'</small></h3><ul>';
     names.forEach((x,i)=>{
-      const turn = g.phase==='play' && g.order && g.order[g.turn]===x;
-      const score = g.s && g.s.claimed ? ' 🚩'+Object.values(g.s.claimed).filter(v=>v===x).length : '';
+      const G = BGP.GAMES[gid];
+      const tk = G.turnOf ? G.turnOf(g) : (g.order ? g.order[g.turn] : null);
+      const turn = g.phase==='play' && g.s && tk===x;
+      const score = !g.s ? '' : G.summary ? G.summary(g, x) : (g.s.claimed ? ' 🚩'+Object.values(g.s.claimed).filter(v=>v===x).length : '');
       h += '<li'+(turn?' style="font-weight:bold;color:#1565c0"':'')+'>'+(turn?'👉 ':'')+E(P[x].no)+'번 '+E(P[x].name)+score+(g.winner===x?' 🏆':'')+'</li>';
     });
     h += '</ul>';

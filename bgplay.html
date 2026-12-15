@@ -44,6 +44,7 @@
 <script src="survey-core.js"></script>
 <script src="bgplay-core.js"></script>
 <script src="bg-climb.js"></script>
+<script src="bg-row.js"></script>
 <script>
 const qs = new URLSearchParams(location.search);
 const PREVIEW = qs.get('preview') === '1';
@@ -57,7 +58,7 @@ if(PREVIEW) prof = { classNo:'5', number:'0', name:'미리보기' };
 const $v = document.getElementById('view');
 const card = (t,b)=> '<div class="card"><div class="band"></div><div class="in">'+(t?'<h2>'+t+'</h2>':'')+b+'</div></div>';
 function cover(m){ $v.innerHTML = '<div class="cover">'+m+'</div>'; }
-let ME = null, ctl = { st:'wait' }, groups = {}, myGrp = null, gRoot = null;
+let AUTO = null, autoTried = false, ME = null, ctl = { st:'wait' }, groups = {}, myGrp = null, gRoot = null;
 
 /* 미리보기용 가짜 저장소: 혼자 두 사람(0번·99번) 몫을 번갈아 한다 */
 function fakeRef(val){
@@ -96,6 +97,13 @@ function fakeRef(val){
     const base = BGP.base(prof.classNo);
     gRoot = db.ref(base+'/'+GID+'/groups');
     db.ref(base+'/control/'+GID).on('value', s=>{ ctl = s.val() || { st:'wait' }; render(); });
+    // 2학년: 자리 배치(rooms/{반}__seat20)에 있는 내 모둠으로 자동으로 들어간다. 자리 배치가 없으면 직접 고른다.
+    try{
+      const seat = (await db.ref('rooms/'+cls+'__seat20').once('value')).val() || {};
+      const teams = Array.isArray(seat.teams) ? seat.teams : Object.values(seat.teams||{});
+      const no = +prof.number, t = teams.find(t=> t && (+t.m === no || (Array.isArray(t.e)?t.e:Object.values(t.e||{})).map(Number).includes(no)));
+      if(t && seat.seats && seat.seats[t.m] && seat.seats[t.m].g) AUTO = String(seat.seats[t.m].g);
+    }catch(e){}
     gRoot.on('value', s=>{
       groups = s.val() || {};
       myGrp = null;
@@ -110,6 +118,7 @@ function rulesCard(open){ return '<details'+(open?' open':'')+' class="card"><su
 function render(pvRef, pv){
   if(!pv && ctl.st === 'end'){ cover('🏁 선생님이 게임을 끝냈어요.<br>소감을 쓰러 가 볼까요?<br><br><a class="b main" href="student.html">목차로</a>'); return; }
   if(!pv && ctl.st !== 'run' && ctl.st !== 'pause' && !myGrp){ /* 시작 전에도 모둠은 미리 고를 수 있게 */ }
+  if(!myGrp && AUTO && !autoTried && !pv){ autoTried = true; join(AUTO); }
   if(!myGrp){ lobbyPick(); return; }
   const ref = pv ? pvRef : gRoot.child(String(myGrp));
   const g = groups[myGrp];
@@ -125,7 +134,7 @@ function render(pvRef, pv){
   const box = document.getElementById('game');
   const playing = g.phase === 'play' && (pv || ctl.st === 'run');
   // 미리보기는 지금 차례인 사람이 '나'
-  const me = pv ? g.order[g.turn] : ME;
+  const me = pv ? (G.previewMe ? G.previewMe(g) : g.order[g.turn]) : ME;
   const A = {
     html: h => { box.innerHTML = h; if(!playing) box.querySelectorAll('button').forEach(b=> b.disabled = true); },
     on: (a, fn) => box.querySelectorAll('[data-a="'+a+'"]').forEach(el=> el.onclick = ()=>{ if(playing) fn(el); }),
@@ -137,7 +146,7 @@ function render(pvRef, pv){
 }
 
 function lobbyPick(){
-  let h = '<p class="hint">우리 모둠 번호를 눌러 들어가요. 같은 모둠 친구들이 다 들어오면 시작해요.</p><div class="grps">';
+  let h = (AUTO ? '<p class="hint">자리 배치로 보면 나는 <b>'+AUTO+'모둠</b>이에요. 자동으로 못 들어갔으면 직접 눌러요.</p>' : '')+'<p class="hint">우리 모둠 번호를 눌러 들어가요. 같은 모둠 친구들이 다 들어오면 시작해요.</p><div class="grps">';
   for(let i=1;i<=BGP.MAX_GROUP;i++){
     const g = groups[i], n = g && g.players ? Object.keys(g.players).length : 0;
     const busy = g && g.phase && g.phase !== 'lobby';

@@ -5,7 +5,7 @@
   const SUMS = [2,3,4,5,6,7,8,9,10,11,12];
   const WAYS = s => 6 - Math.abs(7 - s);
   const LEN = s => WAYS(s) + 2;
-  const COLORS = ['#1565c0','#d81b60','#00897b','#ef6c00','#6d4c41'];
+  const COLORS = ['#1565c0','#d81b60','#00897b','#ef6c00','#6d4c41','#5e35b1'];
   const d6 = () => 1 + Math.floor(Math.random()*6);
   const pairings = d => [[d[0]+d[1], d[2]+d[3]], [d[0]+d[2], d[1]+d[3]], [d[0]+d[3], d[1]+d[2]]];
   function canUse(s, sum, me){
@@ -25,7 +25,7 @@
     return out;
   }
   BGP.register('climb', {
-    title:'⛰️ 피크라인', n:62, min:2, max:5,
+    title:'⛰️ 피크라인', n:62, min:2, max:6,
     rules:['주사위 4개를 굴린 뒤 두 개씩 두 쌍으로 나눠 합 두 개를 만들어요.',
            '그 합의 번호 길에서 한 칸씩 올라가요. 한 차례에 새로 오를 수 있는 길은 3개까지예요.',
            '계속 굴릴지(🎲) 멈출지(✋) 골라요. 멈추면 올라간 자리가 저장돼요.',
@@ -35,7 +35,7 @@
     init(order){ const pos = {}; order.forEach(k=> pos[k] = {}); return { pos, claimed:{}, temp:null, dice:null, stage:'roll' }; },
     view(g, me, A){
       const s = g.s, E = BGP.esc, myTurn = g.order[g.turn] === me, cur = g.order[g.turn];
-      const col = k => COLORS[g.order.indexOf(k) % 5];
+      const col = k => COLORS[g.order.indexOf(k) % 6];
       let h = '<div class="board">';
       SUMS.forEach(sum=>{
         const L = LEN(sum), owner = s.claimed[sum];
