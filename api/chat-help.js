@@ -14,6 +14,8 @@ module.exports = async (req, res) => {
   if (require('./_guard').blockForeign(req, res)) return;
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST 요청만 지원합니다.' }); return; }
   const b = bodyOf(req);
+  // 🤖 AI 활용 수업(2026-12-16): 함수 개수 한도 때문에 여기에 action으로 붙임 → api/_ai-class.js
+  if (b.action === 'aiclass') { await require('./_ai-class')(req, res, b); return; }
   const message = S(b.message, 2000);
   if (!message) { res.status(400).json({ error: '질문이 비어 있습니다.' }); return; }
   // 📷 사진 첨부(2026-10-23): 학생 화면이 Vercel Blob에 올린 사진 주소만 받는다
