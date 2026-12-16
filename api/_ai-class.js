@@ -46,17 +46,18 @@ module.exports = async function aiClass(req, res, b) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: mode === 'tutor' ? TUTOR : GENERAL }] },
         contents,
-        generationConfig: { temperature: 0.4, maxOutputTokens: 1200 },
+        generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
         safetySettings: ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT']
-          .map(category => ({ category, threshold: 'BLOCK_LOW_AND_ABOVE' }))
+          .map(category => ({ category, threshold: 'BLOCK_MEDIUM_AND_ABOVE' }))
       })
     });
     if (!r.ok) { res.status(502).json({ error: 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.', detail: (await r.text()).slice(0, 300) }); return; }
     const data = await r.json();
     const c = (data.candidates || [])[0];
     let reply = ((c && c.content && c.content.parts) || []).map(p => p.text || '').join('').trim();
+    const why = (c && c.finishReason) || (data.promptFeedback && data.promptFeedback.blockReason) || '';
     if (!reply) reply = '그 이야기는 여기서 답하기 어려워요. 수업과 관련된 질문을 해 볼까요? 고민이 있으면 선생님께 이야기해 보세요.';
-    res.status(200).json({ reply: reply.slice(0, 2500), model: GEMINI_MODEL });
+    res.status(200).json({ reply: reply.slice(0, 2500), model: GEMINI_MODEL, why });
   } catch (e) {
     res.status(502).json({ error: 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.' });
   }
