@@ -55,6 +55,21 @@
     <div class="row"><button class="plain" id="allBtn">이 설정을 5~8반 모두에 적용</button> <span class="st" id="st"></span></div>
     <div class="note">설정이 없는 반은 학생 화면이 '일반 · 1차시 · 30개'로 열려요. 수업 전에는 🔒 닫기로 두세요.</div>
   </div>
+  <div class="box" style="border-left-color:#f9a825;">
+    <div class="row"><b id="bt">⭐ 가장 좋은 AI 질문</b> <button class="plain" id="tvBtn">📺 TV 크게</button> <span class="note">학생이 AI 답 아래 ⭐로 낸 것, 👍 많은 순(번호는 TV에 안 보임)</span></div>
+    <div id="bestT"></div>
+  </div>
+  <details class="box"><summary><b>📝 2차시 단계별 문제 정답</b> <span class="note">(학생 화면엔 정답 없음)</span></summary>
+    <ol style="font-size:14px;margin:6px 0;">
+      <li>쉬움 1. 동전 2개와 주사위 1개 → <b>24</b> (2×2×6)</li>
+      <li>쉬움 2. 1~10 카드, 3의 배수 또는 5의 배수 → <b>5</b> (3·6·9·5·10)</li>
+      <li>보통 1. 5명 한 줄, A와 B 사이 정확히 1명 → <b>36</b> (자리 3쌍×A·B 순서 2×나머지 3명 6)</li>
+      <li>보통 2. 남4·여3 대표 2명, 여학생 적어도 1명 → <b>15</b> (전체 21 − 남학생만 6)</li>
+      <li>도전 1. 0~4 카드로 두 자리 짝수 → <b>10</b> (일의 자리 0: 4개, 2: 3개, 4: 3개)</li>
+      <li>도전 2. 주사위 2개, 곱이 짝수일 확률 → <b>3/4</b> (1 − 둘 다 홀수 9/36)</li>
+    </ol></details>
+  <div id="tv" style="display:none;position:fixed;inset:0;background:#1a237e;color:#fff;z-index:50;padding:30px;overflow:auto;">
+    <button class="plain" id="tvClose" style="float:right;">닫기</button><h2 style="margin-top:0;">⭐ 우리 반 가장 좋은 AI 질문</h2><div id="tvList" style="font-size:26px;"></div></div>
   <div class="box ai">
     <div class="row"><b id="lt">대화 기록</b> <span class="note" id="sum"></span></div>
     <div class="grid" id="grid"></div>
@@ -65,6 +80,7 @@
 const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let best = {}, bestRef = null;
 let db, cls = localStorage.getItem('tai_cls') || '5', ctl = {}, stuData = {}, pick = null, ctlRef = null, stuRef = null;
 const def = v => ({ mode: v.mode || 'general', lesson: +v.lesson || 1, limit: +v.limit || 30 });
 
@@ -81,10 +97,29 @@ function selectClass(c){
   cls = String(c); localStorage.setItem('tai_cls', cls); pick = null;
   if(ctlRef) ctlRef.off(); if(stuRef) stuRef.off();
   ctlRef = db.ref(`rooms/${cls}__aiclass/control`);
-  ctlRef.on('value', s => { ctl = def(s.val() || {}); paint(); });
+  bestRef && bestRef.off(); bestRef = null;
+  ctlRef.on('value', s => { ctl = def(s.val() || {}); listenBest(); paint(); });
+  listenBest();
   stuRef = db.ref(`rooms/${cls}__aiclass/students`);
   stuRef.on('value', s => { stuData = s.val() || {}; paint(); });
 }
+let bestL = 0;
+function listenBest(){
+  if(bestRef && bestL === ctl.lesson) return;
+  if(bestRef) bestRef.off();
+  bestL = ctl.lesson || 1;
+  bestRef = db.ref(`rooms/${cls}__aiclass/best/l${bestL}`);
+  bestRef.on('value', s => { const v = s.val() || {}; best = Array.isArray(v) ? Object.assign({}, v) : v; paintBest(); });
+}
+function bestSorted(){ return Object.keys(best).filter(k => best[k] && best[k].t).sort((a,b) => Object.keys(best[b].likes||{}).length - Object.keys(best[a].likes||{}).length || best[a].ts - best[b].ts); }
+function paintBest(){
+  const ks = bestSorted();
+  $('bt').textContent = `⭐ 가장 좋은 AI 질문 · ${cls}반 ${bestL}차시 (${ks.length}개)`;
+  $('bestT').innerHTML = ks.length ? ks.map(k => `<div class="msg a" style="max-width:100%;margin:6px 0;"><small>${k}번 · 👍 ${Object.keys(best[k].likes||{}).length}</small>${esc(best[k].t)}</div>`).join('') : '<div class="note">아직 없어요.</div>';
+  $('tvList').innerHTML = ks.map((k,i) => `<div style="background:#fff;color:#222;border-radius:14px;padding:14px 18px;margin:12px 0;white-space:pre-wrap;"><b style="color:#f9a825;">👍 ${Object.keys(best[k].likes||{}).length}</b>&nbsp; ${esc(best[k].t)}</div>`).join('') || '아직 없어요.';
+}
+$('tvBtn').onclick = () => { $('tv').style.display = 'block'; };
+$('tvClose').onclick = () => { $('tv').style.display = 'none'; };
 async function setCtl(patch, classes){
   const nv = Object.assign({}, ctl, patch);
   for(const c of (classes || [cls])) await db.ref(`rooms/${c}__aiclass/control`).set(nv);

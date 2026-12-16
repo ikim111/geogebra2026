@@ -46,6 +46,20 @@
   .inbar{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid #e3e6ee;align-items:flex-end;}
   textarea{flex:1;min-height:52px;max-height:160px;border:2px solid #cfd3dc;border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;resize:vertical;}
   .cnt{font-size:12.5px;color:#666;padding:0 14px 8px;text-align:right;}
+  details.more{margin-top:10px;border-top:1px dashed #cfd3dc;padding-top:8px;}
+  details.more summary{cursor:pointer;font-weight:bold;color:#1565c0;min-height:36px;}
+  .probs{margin-top:10px;border-top:1px dashed #cfd3dc;padding-top:8px;}
+  .lv{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap;}
+  .lv button{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;padding:4px 12px;min-height:38px;font-family:inherit;cursor:pointer;font-size:14px;font-weight:bold;}
+  .lv button.sel{background:#1565c0;color:#fff;}
+  .prob{border:1px solid #e0e3f0;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14.5px;}
+  .prob button{margin-top:4px;border:1px solid #1565c0;color:#1565c0;background:#fff;border-radius:8px;padding:4px 10px;min-height:36px;font-family:inherit;cursor:pointer;font-size:13.5px;}
+  .star{display:block;margin-top:6px;border:1px solid #f9a825;color:#8d6e00;background:#fff;border-radius:14px;padding:2px 10px;font-size:12.5px;cursor:pointer;font-family:inherit;}
+  .star.on{background:#f9a825;color:#fff;}
+  .best .it{display:flex;gap:8px;align-items:flex-start;border:1px solid #e0e3f0;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14.5px;white-space:pre-wrap;}
+  .best .it span{flex:1;}
+  .best .it button{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;min-width:58px;min-height:40px;cursor:pointer;font-family:inherit;font-weight:bold;}
+  .best .it button.on{background:#1565c0;color:#fff;}
   .pvmode{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13.5px;}
   .pvmode button{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;padding:4px 12px;min-height:36px;font-family:inherit;cursor:pointer;font-size:13.5px;}
   .pvmode button.sel{background:#1565c0;color:#fff;}
@@ -75,6 +89,19 @@ const LESSON = {
   3: { title:'3차시 · AI 답, 내 것으로 만들기', html:`<b class="t">🔍 AI 답을 그대로 믿지 말고, 내 방법으로 확인하기</b>
     <ul><li>확인하기: 주사위 2개, 두 눈의 수의 차가 2 이상일 확률 → AI 답을 6×6 표로 확인</li><li>설명하기 · 조건 빼고 물어보기: 활동지 순서대로</li><li>막힌 곳은 "답은 말하지 말고 질문으로 도와줘"라고 다시 물어보기</li></ul>` }
 };
+// 더 해 보기(빨리 끝난 학생) — 2026-12-16 선생님 승인
+const MORE = {
+  1: ['같은 문제를 "답만" / "힌트 하나만" / "내 풀이 검산" 세 가지로 부탁해 보고, 가장 도움이 된 방법 고르기', '내가 좋아하는 것(운동·게임·요리·음악 등) 하나로 세 가지를 넣은 질문 만들어 물어보기', 'AI 답에서 내 상황에 안 맞는 부분을 찾아 "이 부분은 나랑 안 맞아. ~하게 바꿔 줘"라고 다시 부탁하기'],
+  2: ['아래 단계별 문제에서 한 단계 위 문제에 도전하기', '내가 만든 문제를 AI 튜터에게 보여 주고 "이 문제로 나에게 질문해 줘"라고 하기', 'AI가 한 질문 중 가장 좋은 것에 ⭐ 눌러 우리 반 모음에 내기'],
+  3: ['AI에게 "네 답을 다른 방법으로 한 번 더 확인해 줘"라고 하고, 두 방법 비교하기', '내가 문제를 하나 만들어 AI에게 풀게 하고, 내가 채점하기', '짝과 같은 질문을 하고 AI 답이 어떻게 다른지 찾아보기']
+};
+// 2차시 단계별 문제(중2 경우의 수·확률 범위, 정답은 교사 화면에만)
+const PROBS = {
+  '쉬움': ['동전 2개와 주사위 1개를 동시에 던질 때, 일어나는 모든 경우의 수는?', '1부터 10까지의 수가 하나씩 적힌 카드 10장 중 한 장을 뽑을 때, 3의 배수 또는 5의 배수가 나오는 경우의 수는?'],
+  '보통': ['A, B, C, D, E 5명을 한 줄로 세울 때, A와 B 사이에 정확히 1명이 서는 경우의 수는?', '남학생 4명, 여학생 3명 중에서 대표 2명을 뽑을 때, 여학생이 적어도 1명 포함되는 경우의 수는?'],
+  '도전': ['0, 1, 2, 3, 4가 하나씩 적힌 카드 5장 중 2장을 뽑아 두 자리 정수를 만들 때, 짝수의 개수는?', '서로 다른 주사위 2개를 던질 때, 나온 두 눈의 수의 곱이 짝수일 확률은?']
+};
+let lvSel = '보통', best = {};
 const QUICK = {
   general: ['답은 말하지 말고 힌트 하나만 줘', '내 풀이가 맞는지 검산해 줘', '이 개념을 쉬운 예로 설명해 줘'],
   tutor: ['힌트', '잘 모르겠어', '내 답은 ___이야']
@@ -133,8 +160,11 @@ async function start(){
     });
   }catch(e){ $('wrap').innerHTML = '<div class="card"><div class="in">연결이 안 돼요. 새로 고침 해 주세요.</div></div>'; }
 }
+let bestListen = null;
 function listenLog(){
   if(logRef) logRef.off();
+  if(bestListen) bestListen.off();
+  bestListen = bestRef(); bestListen.on('value', s => { const v = s.val() || {}; best = Array.isArray(v) ? Object.assign({}, v) : v; paintBest(); render(); });
   logRef = db.ref(`rooms/${me.c}__aiclass/students/${me.n}/l${ctl.lesson}`);
   logRef.on('value', s => { const v = s.val() || {}; msgs = Object.keys(v).sort().map(k => v[k]).filter(m => m && m.t && (m.r==='u'||m.r==='a')); render(); });
 }
@@ -152,28 +182,63 @@ function render(){
   $('wrap').innerHTML = `<div class="card"><div class="band"></div><div class="in mission">
       <div class="row" style="justify-content:space-between;"><b>${L.title}</b>${off?'':`<span class="mode">${modeTxt}</span>`}</div>
       ${L.html}
+      ${ctl.lesson===2 ? `<div class="probs"><b>📝 단계별 문제</b> <span style="font-size:13px;color:#666;">쉬운 것부터, 끝나면 다음 단계로</span>
+        <div class="lv">${Object.keys(PROBS).map(k=>`<button data-lv="${k}" class="${lvSel===k?'sel':''}">${k}</button>`).join('')}</div>
+        ${PROBS[lvSel].map((p,i)=>`<div class="prob">${i+1}. ${esc(p)}<br><button data-p="${esc(p)}">이 문제로 시작하기</button></div>`).join('')}</div>` : ''}
+      <details class="more"><summary>➕ 다 했으면, 더 해 보기</summary><ul>${MORE[ctl.lesson].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
       <div class="warn">⚠ 이름·학교·전화번호·사는 곳은 적지 마세요.</div>${pvCtl}</div></div>
     <div class="card chat"><div class="log" id="log"></div>
       ${off ? '<div class="cnt" style="text-align:center;font-size:14px;">🔒 지금은 AI 대화가 닫혀 있어요. 선생님이 열면 쓸 수 있어요.</div>' : `
       <div class="quick">${QUICK[ctl.mode].map(q=>`<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
       <div class="inbar"><textarea id="inp" placeholder="AI에게 물어볼 내용을 써 보세요"></textarea><button class="btn main" id="sendBtn">보내기</button></div>
       <div class="cnt">남은 질문 ${left} / ${ctl.limit}${PREVIEW?' (미리보기: 저장 안 됨)':''}</div>`}
-    </div>`;
+    </div>
+    <div class="card best"><div class="band"></div><div class="in"><b>⭐ 우리 반 '가장 좋은 AI 질문' 모음</b>
+      <div style="font-size:13px;color:#666;">AI 답 아래 ⭐를 눌러 하나를 낼 수 있어요(바꾸면 새로 낸 것만 남아요). 좋은 질문에 👍(한 사람 하나)</div>
+      <div id="bestList"></div></div></div>`;
+  paintBest();
   const log = $('log');
   if(!msgs.length) log.innerHTML = `<div class="msg sys">${ctl.mode==='tutor' ? '풀고 싶은 문제를 그대로 써 보세요. AI가 답 대신 질문으로 도와줘요.' : '좋은 질문의 세 가지(문제 · 내가 한 데까지 · 원하는 도움)를 넣어 물어보세요.'}</div>`;
-  else log.innerHTML = msgs.map(m => `<div class="msg ${m.r==='u'?'u':'a'}">${esc(m.t)}</div>`).join('');
+  else log.innerHTML = msgs.map((m,i) => `<div class="msg ${m.r==='u'?'u':'a'}">${esc(m.t)}${m.r==='a' && !off ? `<button class="star ${myBest()===m.t?'on':''}" data-i="${i}">⭐ ${myBest()===m.t?'우리 반 모음에 냈어요':'가장 좋은 AI 질문으로 내기'}</button>` : ''}</div>`).join('');
   if(busy) log.insertAdjacentHTML('beforeend', '<div class="msg a">생각하는 중…</div>');
   log.scrollTop = log.scrollHeight;
   if(PREVIEW){
     document.querySelectorAll('.pvmode [data-m]').forEach(b => b.onclick = () => { ctl.mode = b.dataset.m; msgs = []; render(); });
-    document.querySelectorAll('.pvmode [data-l]').forEach(b => b.onclick = () => { ctl.lesson = +b.dataset.l; ctl.mode = ctl.lesson===2?'tutor':'general'; msgs = []; render(); });
+    document.querySelectorAll('.pvmode [data-l]').forEach(b => b.onclick = () => { ctl.lesson = +b.dataset.l; ctl.mode = ctl.lesson===2?'tutor':'general'; msgs = []; best = {}; render(); });
   }
+  document.querySelectorAll('.lv [data-lv]').forEach(b => b.onclick = () => { lvSel = b.dataset.lv; render(); });
+  document.querySelectorAll('.prob [data-p]').forEach(b => b.onclick = () => { const inp = $('inp'); if(inp){ inp.value = b.dataset.p; inp.focus(); } });
+  document.querySelectorAll('.star[data-i]').forEach(b => b.onclick = () => pickBest(msgs[+b.dataset.i].t));
   if(off) return;
   const inp = $('inp'); inp.value = keep;
   document.querySelectorAll('.quick [data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; inp.value = inp.value ? inp.value + ' ' + q : q; inp.focus(); });
   $('sendBtn').disabled = busy || left <= 0;
   $('sendBtn').onclick = send;
   inp.onkeydown = e => { if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); };
+}
+
+function myBest(){ const me0 = PREVIEW ? '0' : me.n; return best[me0] && best[me0].t; }
+function bestRef(){ return db.ref(`rooms/${me.c}__aiclass/best/l${ctl.lesson}`); }
+async function pickBest(t){
+  const k = PREVIEW ? '0' : me.n;
+  if(PREVIEW){ best[k] = { t, ts: Date.now(), likes: {} }; render(); return; }
+  await bestRef().child(k).set({ t: t.slice(0, 1500), ts: Date.now() });
+}
+async function like(k){
+  const voter = PREVIEW ? '0' : me.n;
+  if(PREVIEW){ const L = best[k].likes = best[k].likes || {}; L[voter] ? delete L[voter] : (L[voter] = 1); paintBest(); return; }
+  const mine = Object.keys(best).find(x => best[x] && best[x].likes && best[x].likes[voter]);
+  if(mine && mine !== k) await bestRef().child(mine + '/likes/' + voter).remove();
+  const r = bestRef().child(k + '/likes/' + voter);
+  if(best[k].likes && best[k].likes[voter]) await r.remove(); else await r.set(1);
+}
+function paintBest(){
+  const el = $('bestList'); if(!el) return;
+  const voter = PREVIEW ? '0' : (me && me.n);
+  const ks = Object.keys(best).filter(k => best[k] && best[k].t).sort((a,b) => Object.keys(best[b].likes||{}).length - Object.keys(best[a].likes||{}).length || best[a].ts - best[b].ts);
+  el.innerHTML = ks.length ? ks.map(k => { const n = Object.keys(best[k].likes||{}).length, on = best[k].likes && best[k].likes[voter];
+    return `<div class="it"><span>${esc(best[k].t)}</span><button data-k="${k}" class="${on?'on':''}">👍 ${n}</button></div>`; }).join('') : '<div style="font-size:13.5px;color:#888;margin-top:6px;">아직 낸 질문이 없어요.</div>';
+  el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => like(b.dataset.k));
 }
 
 async function save(m){
@@ -209,7 +274,7 @@ async function send(){
 }
 function alertMsg(t){ const log = $('log'); if(!log) return; log.insertAdjacentHTML('beforeend', `<div class="msg sys" style="color:#e65100;">${esc(t)}</div>`); log.scrollTop = log.scrollHeight; }
 
-$('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} if(logRef) logRef.off(); if(ctlRef) ctlRef.off(); logRef = ctlRef = null; msgs = []; $('who').textContent=''; $('outBtn').style.display='none'; loginView(); };
+$('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} if(logRef) logRef.off(); if(ctlRef) ctlRef.off(); if(bestListen) bestListen.off(); logRef = ctlRef = bestListen = null; msgs = []; best = {}; $('who').textContent=''; $('outBtn').style.display='none'; loginView(); };
 
 (function init(){
   if(PREVIEW){ $('pvBar').style.display = ''; me = { c:'0', n:'0' }; start(); return; }
