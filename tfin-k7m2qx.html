@@ -108,6 +108,9 @@ const keyCache = { pa5:{}, bn3:{}, fin:{} };
 async function api(body, ns){
   const r = await fetch('/api/pa5', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ ...body, ns: ns || 'fin', admin: ADMIN }) });
   const j = await r.json().catch(() => ({}));
+  if(r.status === 403 && !ADMIN && /비밀번호/.test(j.error || '')){   // 2026-12-16: 읽기는 비밀번호 없이, 모으기·공개 같은 일만 그때 묻는다
+    const pw = (prompt('이 일은 관리 비밀번호가 필요해요.') || '').trim(); if(pw){ ADMIN = pw; return api(body, ns); }
+  }
   if(!r.ok) throw new Error(j.error || ('오류 ' + r.status));
   return j;
 }
@@ -248,6 +251,13 @@ async function login(){
 }
 $('loginBtn').onclick = login;
 $('adminIn').addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
+/* 2026-12-16 선생님 결정: 비밀번호 없이 바로 열기(최종 점수 보기·나이스 엑셀) */
+(async () => { try{
+  const j = await api({ action:'status' }); control = j.control || control;
+  if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  await firebase.auth().signInAnonymously(); db = firebase.database();
+  $('loginScreen').style.display = 'none'; $('appScreen').style.display = 'block'; paintControl(); loadSaved();
+}catch(e){} })();
 /* 나이스 일괄등록 엑셀(2026-12-10 선생님 요청, 시안 승인) — 지금 고른 반만, 표에 보이는 값(나이스 반영 점수만).
    양식: 시트 empty0, 1~3행 머리(A~D 세로 합침), 4행부터 과목·반·번호·성명·배움노트·문제해결·글쓰기·도형 */
 async function neisXlsx(){

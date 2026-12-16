@@ -43,6 +43,26 @@ async function get(p, tk){
   const r = await fetch(DB + '/' + encodeURI(p) + '.json?auth=' + tk);
   if(!r.ok) return {}; return (await r.json()) || {};
 }
+/* 2026-12-16: 사이트에 저장된 2학기 수행평가 최종 점수(tfin, rooms/__fin, 1~8반)를 읽는다. 열쇠는 api/pa5(비밀번호 없이 읽기만). */
+const subtle = (globalThis.crypto && globalThis.crypto.subtle) || require('crypto').webcrypto.subtle;
+const b64 = s => Uint8Array.from(Buffer.from(s, 'base64'));
+async function finScores(c, tk){
+  if(!/^[1-8]$/.test(c)) return null;
+  const ids = Array.from({ length: 35 }, (_, i) => '2' + c.padStart(2, '0') + String(i + 1).padStart(2, '0'));
+  const r = await fetch('https://geogebra2026.vercel.app/api/pa5', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://geogebra2026.vercel.app' }, body: JSON.stringify({ action: 'keys', ns: 'fin', ids }) });
+  if(!r.ok) return null;
+  const keys = (await r.json()).keys || {}, meta = await get('rooms/__fin/meta', tk), rows = {};
+  for(const id of ids){
+    const m = meta[id]; if(!m || !m.s || !keys[id]) continue;
+    try{
+      const k = await subtle.importKey('raw', b64(keys[id]), 'AES-GCM', false, ['decrypt']);
+      const v = JSON.parse(Buffer.from(await subtle.decrypt({ name: 'AES-GCM', iv: b64(m.s.iv) }, k, b64(m.s.ct))).toString('utf8'));
+      const o = rows[+id.slice(-2)] = { __name: '' };
+      [['배움노트 정리', v.bn], ['문제해결과정 평가', v.oc], ['수학적 개념 글쓰기', v.pr], ['도형의 성질 탐구', v.py], ['합계', v.total]].forEach(([h, x]) => { if(typeof x === 'number') o[h] = x; });
+    }catch(e){}
+  }
+  return Object.keys(rows).length ? { label: '수행', rows, cols: ['배움노트 정리', '문제해결과정 평가', '수학적 개념 글쓰기', '도형의 성질 탐구', '합계'] } : null;
+}
 (async () => {
   fs.mkdirSync(opt.out, { recursive: true });
   const tk = await token();
@@ -52,6 +72,8 @@ async function get(p, tk){
     for(const s of SK.ACTS.map(a => a.s).concat(['__bgame'])) raw[s] = await get('rooms/' + c + s + '/students', tk);
     const used = files.filter(f => !f.cls || f.cls === c);
     const scores = used.map(f => parsedFor(f, c)).filter(Boolean);
+    let fromSite = '';
+    if(!scores.some(s => s.label === '수행') && !opt['no-site-scores']){ const fin = await finScores(c, tk).catch(() => null); if(fin){ scores.push(fin); fromSite = ' (수행평가는 사이트 최종 점수 ' + Object.keys(fin.rows).length + '명)'; } }
     const sheets = SK.build(c, raw, scores);
     const n = sheets[0].aoa.length - 1, acts = sheets[3].aoa.slice(1).filter(r => r[2] > 0).length;
     const wb = XLSX.utils.book_new();
@@ -66,7 +88,7 @@ async function get(p, tk){
     XLSX.writeFile(wb, out);
     report.push(`${c}반: 학생 ${n}명, 사이트 활동 ${acts}개, 점수 파일 ${scores.length}/${used.length}개 읽힘 → ${path.basename(out)}`
       + (scores.length < used.length ? ' (못 읽은 파일: ' + used.filter(f => !parsedFor(f, c)).map(f => f.name).join(', ') + ')' : '')
-      + (scores.length ? ' [가져온 칸: ' + scores.map(s => s.label + ':' + s.cols.join('/')).join(' ; ') + ']' : ''));
+      + fromSite + (scores.length ? ' [가져온 칸: ' + scores.map(s => s.label + ':' + s.cols.join('/')).join(' ; ') + ']' : ''));
   }
   console.log(report.join('\n'));
 })().catch(e => { console.error('오류: ' + e.message); process.exit(1); });

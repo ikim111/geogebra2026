@@ -131,7 +131,9 @@ module.exports = async (req, res) => {
       res.status(200).json({ id, key: keyOf(id, ns), notice: ctl.notice || '' }); return;
     }
     // ── 선생님
-    if (!adminOk(b.admin)) { await new Promise(r => setTimeout(r, 1000)); res.status(403).json({ error: '관리 비밀번호가 맞지 않아요.' }); return; }
+    // 2026-12-16 선생님 결정(카드): 최종 점수(fin)는 비밀번호 없이 읽기만 열기 — 학생이 그 화면에 들어오지 않음. 공개/닫기·다른 평가(pa5·bn3)는 그대로 비밀번호.
+    const finOpen = ns === 'fin' && (b.action === 'keys' || b.action === 'status');
+    if (!finOpen && !adminOk(b.admin)) { await new Promise(r => setTimeout(r, 1000)); res.status(403).json({ error: '관리 비밀번호가 맞지 않아요.' }); return; }
     if (b.action === 'keys') {
       const ids = Array.isArray(b.ids) ? b.ids.filter(x => /^20[1-8]\d{2}$/.test(String(x))).slice(0, 200) : [];
       const keys = {}; ids.forEach(id => { keys[id] = keyOf(String(id), ns); });
