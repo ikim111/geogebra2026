@@ -145,20 +145,21 @@ function build(cls, raw, scores){
    반 칸(또는 학번 20503 꼴)이 있으면 그 반만. 문항별 칸(머리가 숫자뿐)은 뺀다. */
 function parseScore(aoa, cls, label){
   let hr = -1;
-  for(let i = 0; i < Math.min(aoa.length, 15); i++){ if((aoa[i] || []).some(c => /^\s*(번호|번\s*호|학번)\s*$/.test(String(c||'')))){ hr = i; break; } }
+  for(let i = 0; i < Math.min(aoa.length, 15); i++){ if((aoa[i] || []).some(c => /^\s*(반\s*\/\s*번호|번호|번\s*호|학번)\s*$/.test(String(c||'')))){ hr = i; break; } }
   if(hr < 0) return null;
   const H = aoa[hr].map(c => String(c == null ? '' : c).replace(/\s+/g, ' ').trim());
-  const iNo = H.findIndex(h => /^(번호|번 호)$/.test(h)), iId = H.findIndex(h => h === '학번'), iCls = H.findIndex(h => /^반$/.test(h)), iName = H.findIndex(h => /^(이름|성명)$/.test(h));
+  const iCN = H.findIndex(h => /^반 ?\/ ?번호$/.test(h)), iNo = H.findIndex(h => /^(번호|번 호)$/.test(h)), iId = H.findIndex(h => h === '학번'), iCls = H.findIndex(h => /^반$/.test(h)), iName = H.findIndex(h => /^(이름|성명)$/.test(h));
   const rows = {}, keep = new Set();
   for(let i = hr + 1; i < aoa.length; i++){
     const R = aoa[i] || []; let n = null, c = null;
     if(iNo >= 0) n = parseInt(R[iNo], 10);
+    for(const j of [iCN, iNo]){ if(j < 0) continue; const m = String(R[j] == null ? '' : R[j]).trim().match(/^(\d{1,2})\s*[\/-]\s*(\d{1,2})$/); if(m){ c = +m[1]; n = +m[2]; break; } }   // 정오표: '반/번호' 칸에 5/12
     if(iCls >= 0) c = parseInt(R[iCls], 10);
     if(iId >= 0){ const id = String(R[iId] || '').replace(/\D/g, ''); if(id.length >= 5){ c = +id.slice(-4, -2); n = +id.slice(-2); } }
     if(!n) continue; if(c && String(c) !== String(cls)) continue;
-    const o = rows[n] = { __name: iName >= 0 ? String(R[iName] || '').trim() : '' };
+    const o = rows[n] = { __name: iName >= 0 ? String(R[iName] || '').trim() : (iCN >= 0 && iNo >= 0 && isNaN(+R[iNo]) ? String(R[iNo] || '').trim() : '') };
     H.forEach((h, j) => {
-      if(!h || j === iNo || j === iId || j === iCls || j === iName || /^\d+(-\d+)?$/.test(h)) return;
+      if(!h || j === iCN || j === iNo || j === iId || j === iCls || j === iName || /^\d+(-\d+)?$/.test(h)) return;
       const v = R[j]; if(v === '' || v == null) return;
       const num = typeof v === 'number' ? v : (/^-?\d+(\.\d+)?$/.test(String(v).trim()) ? +v : null);
       if(num == null) return; o[h] = num; keep.add(h);
