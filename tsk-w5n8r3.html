@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>세특 자료 엑셀 (교사)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📑</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f5f9;margin:0;color:#222;}
+  header{background:#1a237e;color:#fff;padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  header h1{font-size:17px;margin:0;flex:1;}
+  header a{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;}
+  .wrap{max-width:900px;margin:0 auto;padding:14px;}
+  .box{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:12px;border-left:5px solid #1565c0;}
+  .box.gold{border-left-color:#f9a825;}
+  h2{font-size:15px;margin:0 0 8px;color:#1a237e;}
+  .cls{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;}
+  .cls label{border:2px solid #1565c0;color:#1565c0;border-radius:10px;padding:8px 12px;font-weight:bold;font-size:14px;cursor:pointer;min-width:52px;text-align:center;}
+  .cls input{display:none;} .cls label.on{background:#1565c0;color:#fff;}
+  .btn{border:none;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:bold;cursor:pointer;font-family:inherit;min-height:44px;}
+  .btn.main{background:#2e7d32;color:#fff;} .btn.sub{background:#fff;color:#1565c0;border:2px solid #1565c0;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  #drop{border:2px dashed #9e9e9e;border-radius:12px;padding:18px;text-align:center;color:#616161;font-size:14px;cursor:pointer;}
+  #drop.over{border-color:#1565c0;color:#1565c0;}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px;} th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top;} th{background:#f5f6fa;}
+  .msg{font-size:14px;line-height:1.7;white-space:pre-line;margin-top:8px;}
+  .err{color:#c62828;} .small{font-size:12.5px;color:#616161;line-height:1.6;}
+  .x{color:#c62828;cursor:pointer;border:none;background:none;font-size:14px;}
+</style>
+</head>
+<body>
+<header><h1>📑 세특 자료 엑셀 — 반별 성적·사이트 활동 모으기</h1><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
+<div class="wrap">
+  <div class="box">
+    <h2>① 반 고르기</h2>
+    <div class="cls" id="clsBox"></div>
+    <div class="small">고른 반마다 엑셀 파일이 하나씩 내려받아져요. 여러 반이면 브라우저가 "여러 파일 다운로드 허용"을 물을 수 있어요 → 허용을 눌러 주세요.</div>
+  </div>
+  <div class="box gold">
+    <h2>② 점수 파일 넣기 (없어도 돼요)</h2>
+    <div id="drop">중간·기말 정오표, 수행평가 나이스 엑셀(2학기 최종 점수 화면에서 받은 것)을<br>여기에 끌어다 놓거나 눌러서 고르세요 (여러 개 가능)</div>
+    <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" multiple style="display:none">
+    <table id="ftab" style="display:none"><thead><tr><th>파일</th><th>엑셀에 붙일 이름</th><th>찾은 반·학생</th><th>가져올 칸</th><th></th></tr></thead><tbody id="ftb"></tbody></table>
+    <div class="small">'번호'(또는 '학번') 칸이 있는 줄을 머리로 보고, 숫자 칸(총점·합계·수행평가 점수 등)만 가져와요. 문항별 칸(1, 2, 3…)은 빼요.<br>파일에 '반' 칸이 없으면 파일 이름의 205·0605 같은 숫자로 반을 알아내요(예: 205기말정오 → 5반). 둘 다 없으면 모든 반에 넣어요.</div>
+  </div>
+  <div class="box">
+    <h2>③ 엑셀 받기</h2>
+    <button class="btn main" id="goBtn">📥 고른 반 엑셀 받기</button>
+    <div class="msg" id="msg"></div>
+    <div class="small" style="margin-top:8px;">엑셀 시트: <b>한눈에</b>(점수·활동 완료) / <b>활동 답(학생 한 줄)</b>(활동마다 학생이 쓴 답) / <b>자세히</b>(학생·활동·과제마다 한 줄, 거르기 편함) / <b>활동 목록</b><br>
+    학생 이름과 글은 이 컴퓨터 안에서만 모아요. 엑셀은 학생 이름이 들어 있으니 다른 선생님께 드릴 때는 그 반 파일만 드려 주세요.</div>
+  </div>
+</div>
+<script src="bg-data.js"></script>
+<script src="sk-core.js"></script>
+<script>
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
+const $ = id => document.getElementById(id);
+const esc = t => String(t==null?'':t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CLASSES = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+const picked = new Set(['5','6','7','8']);
+const files = [];   // {name, label, cls|null, sheets:[aoa]}
+
+function paintCls(){
+  $('clsBox').innerHTML = CLASSES.map(c => `<label class="${picked.has(c)?'on':''}"><input type="checkbox" value="${c}" ${picked.has(c)?'checked':''}>${c}반</label>`).join('')
+    + `<label id="allBtn">전체</label>`;
+  $('clsBox').querySelectorAll('input').forEach(i => i.addEventListener('change', () => { i.checked ? picked.add(i.value) : picked.delete(i.value); paintCls(); }));
+  $('allBtn').addEventListener('click', () => { if(picked.size === 12) picked.clear(); else CLASSES.forEach(c => picked.add(c)); paintCls(); });
+}
+paintCls();
+
+async function needXlsx(){
+  if(window.XLSX) return;
+  await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('엑셀 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')); document.head.appendChild(sc); });
+}
+function guessLabel(name){
+  if(/중간/.test(name)) return '중간';
+  if(/기말/.test(name)) return '기말';
+  if(/나이스|최종|수행/.test(name)) return '수행';
+  return name.replace(/\.[^.]+$/, '').slice(0, 10);
+}
+function guessCls(name){
+  const m = name.match(/(?:^|[^\d])2(0[1-9]|1[0-2])(?!\d)/) || name.match(/(?:^|[^\d])(\d{1,2})반/);
+  return m ? String(+m[1]) : null;
+}
+async function addFiles(list){
+  await needXlsx();
+  for(const f of list){
+    try{
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, { type:'array' });
+      const sheets = wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header:1, defval:'', raw:true }));
+      files.push({ name: f.name, label: guessLabel(f.name), cls: guessCls(f.name), sheets });
+    }catch(e){ $('msg').innerHTML = `<span class="err">${esc(f.name)}: 읽지 못했어요 (${esc(e.message)})</span>`; }
+  }
+  paintFiles();
+}
+function parsedFor(f, cls){
+  for(const aoa of f.sheets){ const r = SK.parseScore(aoa, cls, f.label); if(r) return r; }
+  return null;
+}
+function paintFiles(){
+  $('ftab').style.display = files.length ? '' : 'none';
+  $('ftb').innerHTML = files.map((f, i) => {
+    const cl = f.cls ? [f.cls] : CLASSES;
+    let found = [], cols = new Set();
+    cl.forEach(c => { const r = parsedFor(f, c); if(r){ found.push(c + '반 ' + Object.keys(r.rows).length + '명'); r.cols.forEach(x => cols.add(x)); } });
+    return `<tr><td>${esc(f.name)}</td><td><input data-i="${i}" value="${esc(f.label)}" style="width:90px;font-size:14px;padding:4px;"></td>
+      <td>${found.length ? esc(found.join(', ')) : '<span class="err">번호 칸을 못 찾았어요</span>'}</td><td>${esc([...cols].join(', ') || '-')}</td>
+      <td><button class="x" data-x="${i}" title="빼기">✕</button></td></tr>`;
+  }).join('');
+  $('ftb').querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => { files[+inp.dataset.i].label = inp.value.trim() || '점수'; }));
+  $('ftb').querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => { files.splice(+b.dataset.x, 1); paintFiles(); }));
+}
+const drop = $('drop');
+drop.addEventListener('click', () => $('fileIn').click());
+$('fileIn').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
+
+let db = null;
+async function ready(){
+  if(db) return db;
+  if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  await firebase.auth().signInAnonymously();
+  db = firebase.database(); return db;
+}
+async function readClass(cls, say){
+  const raw = {};
+  const paths = SK.ACTS.map(a => a.s).concat(['__bgame']);
+  let i = 0;
+  for(const s of paths){
+    i++; say(`${cls}반 읽는 중… (${i}/${paths.length})`);
+    try{ const snap = await db.ref('rooms/' + cls + s + '/students').get(); raw[s] = snap.val() || {}; }
+    catch(e){ raw[s] = {}; }
+  }
+  return raw;
+}
+function writeXlsx(cls, sheets){
+  const wb = XLSX.utils.book_new();
+  sheets.forEach(sh => {
+    const ws = XLSX.utils.aoa_to_sheet(sh.aoa);
+    ws['!cols'] = (sh.aoa[0] || []).map((_, j) => ({ wch: (sh.widths && sh.widths[j]) || 16 }));
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s:{ r:0, c:0 }, e:{ r:Math.max(0, sh.aoa.length - 1), c:Math.max(0, (sh.aoa[0]||[]).length - 1) } }) };
+    XLSX.utils.book_append_sheet(wb, ws, sh.name);
+  });
+  const d = new Date(), ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  XLSX.writeFile(wb, `${ymd}_세특자료_${cls}반.xlsx`);
+}
+$('goBtn').addEventListener('click', async () => {
+  const list = CLASSES.filter(c => picked.has(c));
+  if(!list.length){ $('msg').textContent = '반을 먼저 골라 주세요.'; return; }
+  $('goBtn').disabled = true;
+  const log = [];
+  const say = t => { $('msg').textContent = log.concat(t).join('\n'); };
+  try{
+    await needXlsx(); await ready();
+    for(const c of list){
+      const raw = await readClass(c, say);
+      const scores = files.filter(f => !f.cls || f.cls === c).map(f => parsedFor(f, c)).filter(Boolean);
+      const sheets = SK.build(c, raw, scores);
+      const n = sheets[0].aoa.length - 1, acts = sheets[3].aoa.slice(1).filter(r => r[2] > 0).length;
+      if(!n){ log.push(`${c}반: 학생 기록이 없어서 건너뛰었어요.`); say(''); continue; }
+      writeXlsx(c, sheets);
+      log.push(`✅ ${c}반: 학생 ${n}명, 사이트 활동 ${acts}개, 점수 파일 ${scores.length}개`);
+      say('');
+      await new Promise(r => setTimeout(r, 600));
+    }
+    log.push('끝났어요. 다운로드 폴더를 확인해 주세요.'); say('');
+  }catch(e){ log.push('⚠️ ' + e.message); say(''); }
+  $('goBtn').disabled = false;
+});
+</script>
+<script src="tdash.js"></script>
+</body>
+</html>
