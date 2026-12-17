@@ -54,5 +54,7 @@ window.SV = (function(){
     if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
     return firebase.database();
   }
-  return { GROUPS, groupOf, sanitize, SPECIAL, isQ, numbers, visible, manyList, scaleInfo, flags, answerText, esc, db, MIN_TEXT:20 };
+  // 기본 판에서 grp가 붙은 문항은 그 묶음에서만 보인다(12-17: 5부 '내가 본 형준쌤'은 중간반만)
+  function defaultSet(g){ const D = window.SURVEY_DEFAULT; return Object.assign({}, D, { items: D.items.filter(it=> !it.grp || it.grp.includes(g)) }); }
+  return { defaultSet, GROUPS, groupOf, sanitize, SPECIAL, isQ, numbers, visible, manyList, scaleInfo, flags, answerText, esc, db, MIN_TEXT:20 };
 })();

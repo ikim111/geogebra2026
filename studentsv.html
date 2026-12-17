@@ -24,6 +24,9 @@
   .bar i{display:block;height:100%;background:#1565c0;border-radius:3px;transition:width .2s;}
   .note{font-size:13.5px;color:#555;border-left:3px solid #c5cae9;padding:2px 0 2px 10px;margin:0 0 12px;}
   .qt{font-size:17px;font-weight:bold;margin:0 0 4px;}
+  .qb{padding:14px 0 18px;border-bottom:1px solid #e3e6ee;scroll-margin-top:20px;}
+  .qb:last-of-type{border-bottom:none;}
+  .qb.flash{animation:fl 1.6s;} @keyframes fl{0%,60%{background:#fff3e0;}100%{background:#fff;}}
   .qh{font-size:13px;color:#666;margin-bottom:10px;}
   .opt{display:block;width:100%;text-align:left;border:2px solid #cfd3dc;background:#fff;border-radius:10px;padding:11px 14px;margin:8px 0;min-height:46px;font-size:15px;font-family:inherit;color:#222;cursor:pointer;}
   .opt.sel{border-color:#1565c0;background:#1565c0;color:#fff;}
@@ -68,7 +71,7 @@ try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e
 if(qs.get('classNo')) prof = { classNo: qs.get('classNo'), number: qs.get('number')||'', name: qs.get('name')||'' };
 if(PREVIEW) prof = { classNo: qs.get('g') === 'a' ? '1' : qs.get('g') === 'c' ? '9' : '5', number:'0', name:'미리보기' };
 const $view = document.getElementById('view');
-let SET = null, ITEMS = [], NUM = {}, rec = { a:{}, none:{} }, ref = null, pos = -1;   // pos -1 = 안내문, ITEMS.length = 마지막 확인
+let SET = null, ITEMS = [], NUM = {}, PAGES = [], rec = { a:{}, none:{} }, ref = null, pos = -1;   // pos = 쪽 번호(부마다 한 쪽, 12-17), -1 = 안내문, PAGES.length = 마지막 확인
 const saveT = {};
 
 function fail(msg){ $view.innerHTML = '<div class="msg">'+msg+'</div><div class="nav"><a class="btn" href="student.html" style="text-decoration:none;">목차로</a></div>'; }
@@ -87,7 +90,7 @@ function fail(msg){ $view.innerHTML = '<div class="msg">'+msg+'</div><div class=
     }
     const s = (await db.ref('rooms/__survey/sets/'+g).once('value')).val() || {};
     if(s.off){ fail('이 반은 이번 설문을 하지 않아요.'); return; }
-    SET = s.data || window.SURVEY_DEFAULT;
+    SET = s.data || SV.defaultSet(g);
     if(!PREVIEW){
       ref = db.ref('rooms/'+cls+'__survey/students/'+SV.sanitize(prof.number)+'_'+SV.sanitize(prof.name));
       const r = (await ref.once('value')).val();
@@ -97,21 +100,25 @@ function fail(msg){ $view.innerHTML = '<div class="msg">'+msg+'</div><div class=
     }
   }catch(e){
     if(!PREVIEW){ fail('연결이 잘 안 돼요. 인터넷을 확인하고 새로고침해 주세요.'); return; }
-    SET = window.SURVEY_DEFAULT;
+    SET = SV.defaultSet(g);
   }
   ITEMS = SET.items || []; NUM = SV.numbers(ITEMS);
+  PAGES = makePages();
   pos = -1;
-  // 이어 하기: 마지막으로 답한 문항 다음부터
+  // 이어 하기: 마지막으로 답한 문항이 든 쪽부터
   const answered = ITEMS.map((it,i)=> (SV.isQ(it) && (rec.a[it.id] !== undefined || rec.none[it.id])) ? i : -1).filter(i=> i >= 0);
-  if(answered.length){ pos = nextQ(answered[answered.length-1]); }
+  if(answered.length){ pos = pageOf(answered[answered.length-1]); }
   render();
 })();
 
 const qIdx = () => ITEMS.map((it,i)=> SV.isQ(it) && SV.visible(it, rec.a) ? i : -1).filter(i=> i >= 0);
-function nextQ(i){ const L = qIdx(); const n = L.find(x=> x > i); return n === undefined ? ITEMS.length : n; }
-function prevQ(i){ const L = qIdx().filter(x=> x < i); return L.length ? L[L.length-1] : -1; }
-function partOf(i){ for(let j=i; j>=0; j--) if(ITEMS[j].k === 'part') return ITEMS[j].t; return ''; }
-function notesBefore(i){ const out = []; for(let j=i-1; j>=0 && !SV.isQ(ITEMS[j]); j--) if(ITEMS[j].k === 'note') out.unshift(ITEMS[j].t); return out; }
+// 12-17 선생님 결정: 한 문항씩 → 부(part)마다 한 화면. 쪽 = 그 부의 문항 번호(ITEMS 위치) 목록
+function makePages(){
+  const P = []; let cur = null;
+  ITEMS.forEach((it,i)=>{ if(it.k === 'part' || !cur){ cur = { title: it.k === 'part' ? it.t : '', idx: [] }; P.push(cur); if(it.k === 'part') return; } cur.idx.push(i); });
+  return P.filter(p=> p.idx.some(i=> SV.isQ(ITEMS[i])));
+}
+function pageOf(i){ const p = PAGES.findIndex(pg=> pg.idx.includes(i)); return p < 0 ? 0 : p; }
 
 function save(id){
   if(PREVIEW || !ref) return;
@@ -120,67 +127,89 @@ function save(id){
   ref.update(up).catch(()=>{});
 }
 function saveSoon(id){ clearTimeout(saveT[id]); saveT[id] = setTimeout(()=> save(id), 700); }
+function textOk(it){ const v = rec.a[it.id]; return !!(rec.none[it.id] || (v && String(v).trim().length >= SV.MIN_TEXT)); }
 
-function render(){
-  window.scrollTo(0,0);
+function render(focusId){
   if(pos < 0){
+    window.scrollTo(0,0);
     $view.innerHTML = '<div class="intro">'+SV.esc(SET.intro || '')+'</div><div class="nav"><span></span><button class="btn main" id="go">시작하기 ›</button></div>';
-    document.getElementById('go').onclick = ()=>{ pos = nextQ(-1); render(); };
+    document.getElementById('go').onclick = ()=>{ pos = 0; render(); };
     return;
   }
-  if(pos >= ITEMS.length){ return renderEnd(); }
-  const it = ITEMS[pos], L = qIdx(), k = L.indexOf(pos);
-  const part = partOf(pos), notes = notesBefore(pos);
-  let h = '<div class="prog"><span>'+SV.esc(part)+'</span><span>'+(k+1)+' / '+L.length+'</span></div><div class="bar"><i style="width:'+Math.round((k+1)/L.length*100)+'%"></i></div>';
-  notes.forEach(n=> h += '<p class="note">'+SV.esc(n)+'</p>');
-  h += '<p class="qt">'+NUM[it.id]+'. '+SV.esc(it.t)+'</p>';
-  if(it.k === 'many') h += '<div class="qh">여러 개 고를 수 있어요.</div>';
-  if(it.k === 'one' || it.k === 'many'){
-    const sel = it.k === 'one' ? [rec.a[it.id]] : SV.manyList(rec.a[it.id]);
-    (it.o||[]).forEach((o,i)=>{ h += '<button class="opt'+(sel.includes(i)?' sel':'')+'" data-i="'+i+'">'+SV.esc(o)+'</button>'; });
-  } else {
-    const t = rec.a[it.id] || '';
-    h += '<textarea id="ta" placeholder="자유롭게 써 주세요">'+SV.esc(t)+'</textarea><div class="cnt" id="cnt"></div>';
-    h += '<label class="chk"><input type="checkbox" id="none"'+(rec.none[it.id]?' checked':'')+'> 쓸 내용이 없어요</label>';
-  }
-  h += '<div class="nav"><button class="btn" id="prev">‹ 이전</button><button class="btn main" id="next">다음 ›</button></div><div class="why" id="why"></div>';
+  if(pos >= PAGES.length){ window.scrollTo(0,0); return renderEnd(); }
+  const pg = PAGES[pos];
+  let h = '<div class="prog"><span>'+SV.esc(pg.title)+'</span><span>'+(pos+1)+' / '+PAGES.length+' 쪽</span></div><div class="bar"><i style="width:'+Math.round((pos+1)/PAGES.length*100)+'%"></i></div>';
+  pg.idx.forEach(i=>{
+    const it = ITEMS[i];
+    if(it.k === 'note'){ h += '<p class="note" data-note="'+i+'">'+SV.esc(it.t)+'</p>'; return; }
+    if(!SV.isQ(it)) return;
+    h += '<div class="qb" id="qb_'+it.id+'" data-id="'+it.id+'"><p class="qt">'+NUM[it.id]+'. '+SV.esc(it.t)+'</p>';
+    if(it.k === 'many') h += '<div class="qh">여러 개 고를 수 있어요.</div>';
+    if(it.k === 'one' || it.k === 'many'){
+      const sel = it.k === 'one' ? [rec.a[it.id]] : SV.manyList(rec.a[it.id]);
+      (it.o||[]).forEach((o,j)=>{ h += '<button class="opt'+(sel.includes(j)?' sel':'')+'" data-i="'+j+'">'+SV.esc(o)+'</button>'; });
+    } else {
+      h += '<textarea class="ta" placeholder="'+SV.esc(it.ph || '자유롭게 써 주세요')+'">'+SV.esc(rec.a[it.id] || '')+'</textarea><div class="cnt"></div>';
+      h += '<label class="chk"><input type="checkbox" class="none"'+(rec.none[it.id]?' checked':'')+'> 쓸 내용이 없어요</label>';
+    }
+    h += '</div>';
+  });
+  h += '<div class="nav"><button class="btn" id="prev">‹ 이전</button><button class="btn main" id="next">'+(pos === PAGES.length-1 ? '다 했어요 ›' : '다음 쪽 ›')+'</button></div><div class="why" id="why"></div>';
   $view.innerHTML = h;
-  document.getElementById('prev').onclick = ()=>{ pos = prevQ(pos); render(); };
-  document.getElementById('next').onclick = ()=>{ if(it.k === 'text') save(it.id); pos = nextQ(pos); render(); };
   const nextBtn = document.getElementById('next'), why = document.getElementById('why');
-  if(it.k === 'one' || it.k === 'many'){
-    const paintNext = ()=>{ const has = it.k === 'one' ? typeof rec.a[it.id] === 'number' : SV.manyList(rec.a[it.id]).length > 0; nextBtn.textContent = has ? '다음 ›' : '건너뛰기 ›'; };
-    paintNext();
-    $view.querySelectorAll('.opt').forEach(b=> b.onclick = ()=>{
-      const i = +b.dataset.i;
-      if(it.k === 'one'){
-        rec.a[it.id] = rec.a[it.id] === i ? undefined : i;
-        // 조건 문항의 바탕 문항을 바꾸면 더 이상 보이지 않는 문항의 답은 지운다
-        ITEMS.forEach(x=>{ if(x.if && x.if.q === it.id && !SV.visible(x, rec.a) && (rec.a[x.id] !== undefined || rec.none[x.id])){ delete rec.a[x.id]; delete rec.none[x.id]; save(x.id); } });
-      } else {
-        let L2 = SV.manyList(rec.a[it.id]); const ex = (it.x||[]).includes(it.o[i]);
-        if(L2.includes(i)) L2 = L2.filter(x=> x !== i);
-        else if(ex) L2 = [i];
-        else L2 = L2.filter(x=> !(it.x||[]).includes(it.o[x])).concat(i).sort((p,q)=> p-q);
-        rec.a[it.id] = L2.length ? L2.join(',') : undefined;
-      }
-      save(it.id);
-      $view.querySelectorAll('.opt').forEach(x=>{ const j = +x.dataset.i; x.classList.toggle('sel', it.k === 'one' ? rec.a[it.id] === j : SV.manyList(rec.a[it.id]).includes(j)); });
-      paintNext();
-    });
-  } else {
-    const ta = document.getElementById('ta'), cnt = document.getElementById('cnt'), no = document.getElementById('none');
-    const paint = ()=>{
-      const n = (ta.value||'').trim().length, ok = n >= SV.MIN_TEXT || no.checked;
+  // 조건 문항(예: 41번에 따라 42·43번)은 같은 쪽 안에서 바로 보이고 사라진다
+  const paintVis = ()=>{
+    pg.idx.forEach(i=>{ const it = ITEMS[i]; if(!SV.isQ(it)) return; const el = document.getElementById('qb_'+it.id); if(el) el.style.display = SV.visible(it, rec.a) ? '' : 'none'; });
+    pg.idx.forEach(i=>{ const it = ITEMS[i]; if(it.k !== 'note') return; const el = $view.querySelector('[data-note="'+i+'"]'); const nx = ITEMS.slice(i+1).find(x=> SV.isQ(x)); if(el && nx && pg.idx.includes(ITEMS.indexOf(nx))) el.style.display = SV.visible(nx, rec.a) ? '' : 'none'; });
+  };
+  const paintNext = ()=>{
+    const bad = pg.idx.filter(i=> ITEMS[i].k === 'text' && SV.visible(ITEMS[i], rec.a) && !textOk(ITEMS[i])).map(i=> NUM[ITEMS[i].id]+'번');
+    nextBtn.disabled = bad.length > 0;
+    why.textContent = bad.length ? '👉 '+bad.join('·')+': '+SV.MIN_TEXT+'자 넘게 쓰거나 \'쓸 내용이 없어요\'를 고르면 넘어갈 수 있어요' : '';
+  };
+  pg.idx.forEach(i=>{
+    const it = ITEMS[i]; if(!SV.isQ(it)) return;
+    const box = document.getElementById('qb_'+it.id);
+    if(it.k === 'one' || it.k === 'many'){
+      box.querySelectorAll('.opt').forEach(b=> b.onclick = ()=>{
+        const j = +b.dataset.i;
+        if(it.k === 'one'){
+          rec.a[it.id] = rec.a[it.id] === j ? undefined : j;
+          // 조건 문항의 바탕 문항을 바꾸면 더 이상 보이지 않는 문항의 답은 지운다
+          ITEMS.forEach(x=>{ if(x.if && x.if.q === it.id && !SV.visible(x, rec.a) && (rec.a[x.id] !== undefined || rec.none[x.id])){
+            delete rec.a[x.id]; delete rec.none[x.id]; save(x.id);
+            const xb = document.getElementById('qb_'+x.id); if(xb){ xb.querySelectorAll('.opt').forEach(o=> o.classList.remove('sel')); const t = xb.querySelector('.ta'), n = xb.querySelector('.none'); if(t){ t.value = ''; t.disabled = false; } if(n) n.checked = false; }
+          } });
+        } else {
+          let L2 = SV.manyList(rec.a[it.id]); const ex = (it.x||[]).includes(it.o[j]);
+          if(L2.includes(j)) L2 = L2.filter(x=> x !== j);
+          else if(ex) L2 = [j];
+          else L2 = L2.filter(x=> !(it.x||[]).includes(it.o[x])).concat(j).sort((p,q)=> p-q);
+          rec.a[it.id] = L2.length ? L2.join(',') : undefined;
+        }
+        save(it.id);
+        box.querySelectorAll('.opt').forEach(x=>{ const k = +x.dataset.i; x.classList.toggle('sel', it.k === 'one' ? rec.a[it.id] === k : SV.manyList(rec.a[it.id]).includes(k)); });
+        paintVis(); paintText(); paintNext();
+      });
+    } else {
+      const ta = box.querySelector('.ta'), no = box.querySelector('.none');
+      ta.oninput = ()=>{ rec.a[it.id] = ta.value; saveSoon(it.id); paintText(); paintNext(); };
+      no.onchange = ()=>{ rec.none[it.id] = no.checked || undefined; if(no.checked){ rec.a[it.id] = undefined; ta.value = ''; } save(it.id); paintText(); paintNext(); };
+    }
+  });
+  function paintText(){
+    pg.idx.forEach(i=>{ const it = ITEMS[i]; if(it.k !== 'text') return; const box = document.getElementById('qb_'+it.id);
+      const ta = box.querySelector('.ta'), cnt = box.querySelector('.cnt'), no = box.querySelector('.none');
+      const n = (ta.value||'').trim().length;
       cnt.textContent = no.checked ? '' : n+'자' + (n >= SV.MIN_TEXT ? ' ✓' : ' · '+SV.MIN_TEXT+'자 넘게 써 주세요');
-      cnt.className = 'cnt' + (n >= SV.MIN_TEXT ? ' ok' : '');
-      ta.disabled = no.checked; nextBtn.disabled = !ok;
-      why.textContent = ok ? '' : '👉 '+SV.MIN_TEXT+'자 넘게 쓰거나 \'쓸 내용이 없어요\'를 고르면 눌려요';
-    };
-    ta.oninput = ()=>{ rec.a[it.id] = ta.value; saveSoon(it.id); paint(); };
-    no.onchange = ()=>{ rec.none[it.id] = no.checked || undefined; if(no.checked){ rec.a[it.id] = undefined; ta.value = ''; } save(it.id); paint(); };
-    paint();
+      cnt.className = 'cnt' + (n >= SV.MIN_TEXT ? ' ok' : ''); ta.disabled = no.checked; });
   }
+  paintVis(); paintText(); paintNext();
+  const flushTexts = ()=> pg.idx.forEach(i=>{ if(ITEMS[i].k === 'text' && saveT[ITEMS[i].id]){ clearTimeout(saveT[ITEMS[i].id]); delete saveT[ITEMS[i].id]; save(ITEMS[i].id); } });
+  document.getElementById('prev').onclick = ()=>{ flushTexts(); pos = pos - 1; render(); };
+  nextBtn.onclick = ()=>{ flushTexts(); pos = pos + 1; render(); };
+  const fe = focusId && document.getElementById('qb_'+focusId);
+  if(fe){ fe.scrollIntoView({block:'center'}); fe.classList.add('flash'); setTimeout(()=> fe.classList.remove('flash'), 1600); } else window.scrollTo(0,0);
 }
 
 function missing(){
@@ -197,8 +226,8 @@ function renderEnd(){
   }
   h += '<div class="nav"><button class="btn" id="prev">‹ 이전</button><button class="btn ok" id="sub">제출하기</button></div>';
   $view.innerHTML = h;
-  $view.querySelectorAll('.skipped button').forEach(b=> b.onclick = ()=>{ pos = +b.dataset.i; render(); });
-  document.getElementById('prev').onclick = ()=>{ pos = prevQ(ITEMS.length); render(); };
+  $view.querySelectorAll('.skipped button').forEach(b=> b.onclick = ()=>{ const i = +b.dataset.i; pos = pageOf(i); render(ITEMS[i].id); });
+  document.getElementById('prev').onclick = ()=>{ pos = PAGES.length - 1; render(); };
   document.getElementById('sub').onclick = ()=>{
     document.getElementById('mInfo').textContent = L.length+'문항 가운데 '+(L.length - miss.length)+'문항에 답했어요.';
     document.getElementById('modal').style.display = 'flex';

@@ -145,7 +145,7 @@ async function load(){
   listeners.forEach(f=> f()); listeners = []; RECS = {};
   DB = DB || await SV.db();
   const setRef = DB.ref('rooms/__survey/sets/'+G);
-  const onSet = setRef.on('value', s=>{ SETRAW = s.val() || {}; SET = SETRAW.data || window.SURVEY_DEFAULT; ITEMS = SET.items || []; NUM = SV.numbers(ITEMS); paintSet(); paintResults(); if(!edDirty) paintEditor(); paintEdMode(); paintExp(); });
+  const onSet = setRef.on('value', s=>{ SETRAW = s.val() || {}; SET = SETRAW.data || SV.defaultSet(G); ITEMS = SET.items || []; NUM = SV.numbers(ITEMS); paintSet(); paintResults(); if(!edDirty) paintEditor(); paintEdMode(); paintExp(); });
   listeners.push(()=> setRef.off('value', onSet));
   const exRef = DB.ref('rooms/__survey/expect/'+G);
   const onEx = exRef.on('value', s=>{ EXP = s.val() || {}; paintResults(); paintExp(); });
@@ -313,7 +313,7 @@ $('edCopy').onclick = async ()=>{
   const from = $('edFrom').value; if(typoOnly() || !from) return;
   const s = (await DB.ref('rooms/__survey/sets/'+from).once('value')).val() || {};
   if(!confirm(SV.GROUPS[from].name+' 판을 이 묶음으로 가져올까요? (저장을 눌러야 반영돼요)')) return;
-  ED = JSON.parse(JSON.stringify(s.data || window.SURVEY_DEFAULT)); $('edIntro').value = ED.intro || ''; edDirty = true; drawEd();
+  ED = JSON.parse(JSON.stringify(s.data || SV.defaultSet(from))); $('edIntro').value = ED.intro || ''; edDirty = true; drawEd();
 };
 
 /* ---------- 예상 ---------- */
