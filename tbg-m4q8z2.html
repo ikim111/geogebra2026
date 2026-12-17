@@ -35,6 +35,8 @@
 <script src="survey-core.js"></script>
 <script>
 const qs = new URLSearchParams(location.search);
+// 목차에서 뺀 게임(5명 못 함)은 소감 탭도 숨김 — 들어온 소감은 그대로(선생님 12-18)
+const TAB_HIDE = ['cantstop','lucky'];
 let g = BG[qs.get('g')] ? qs.get('g') : 'rummikub';
 let cls = qs.get('classNo') || '5';
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -42,7 +44,7 @@ const $cls = document.getElementById('cls');
 for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.textContent=i+'반'; $cls.appendChild(o); }
 $cls.value = cls; $cls.onchange = ()=>{ cls = $cls.value; load(); };
 function tabs(){
-  document.getElementById('tabs').innerHTML = Object.keys(BG).map(k=>'<button class="tab'+(k===g?' on':'')+'" data-k="'+k+'">'+BG[k].icon+' '+esc(BG[k].name)+'</button>').join('');
+  document.getElementById('tabs').innerHTML = Object.keys(BG).filter(k=>!TAB_HIDE.includes(k)).map(k=>'<button class="tab'+(k===g?' on':'')+'" data-k="'+k+'">'+BG[k].icon+' '+esc(BG[k].name)+'</button>').join('');
   document.querySelectorAll('.tab').forEach(b=> b.onclick = ()=>{ g = b.dataset.k; tabs(); load(); });
 }
 let off = null;
