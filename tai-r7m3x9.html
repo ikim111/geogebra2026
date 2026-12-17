@@ -154,5 +154,6 @@ $('limBtn').onclick = () => { const v = +$('lim').value; if(v > 0 && v <= 200) s
 $('allBtn').onclick = () => { if(confirm(`지금 설정(${ctl.mode==='off'?'닫기':ctl.mode==='tutor'?'튜터':'일반'} · ${ctl.lesson}차시 · ${ctl.limit}개)을 5~8반 모두에 적용할까요?`)) setCtl({}, ['5','6','7','8']); };
 boot();
 </script>
+<script src="thome.js"></script>
 </body>
 </html>

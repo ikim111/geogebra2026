@@ -235,3 +235,5 @@
     return null; };
   setInterval(()=>{ const n = count(); if(n===null) return; if(last!==null && n>last) ding(); last = n; }, 1500);
 }catch(e){}})();
+// 🏠 교사 목차로 돌아가는 버튼(2026-12-17) — thome.js
+(function(){ if(window.__tHome || document.querySelector('script[src^="thome.js"]')) return; const s = document.createElement('script'); s.src = 'thome.js'; document.head.appendChild(s); })();
