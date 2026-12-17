@@ -48,7 +48,7 @@
 <body>
 <header><h1 id="ttl">🎲 보드게임 — 교사 화면</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
 <div class="wrap">
-  <div class="box hideTv"><div class="tabs" id="tabs"></div>반 <select id="cls"></select>
+  <div class="box hideTv"><div class="tabs" id="tabs"></div><span id="selW">반 <select id="cls"></select></span>
     <div class="ptabs" id="ptabs"></div></div>
   <div id="pTeam" class="pg"></div>
   <div id="pGuide" class="pg"></div>
@@ -88,6 +88,8 @@ function tabs(){
   document.querySelectorAll('.tab').forEach(b=> b.onclick = ()=>{ gid = b.dataset.k; tabs(); load(); });
 }
 /* 12-18 선생님 구성: 교사 탭 [조편성 수정][보드게임 설명][게임 화면 - 학생들 하는 것 보기][소감 모아 보기] */
+// 교사 목차에서 들어오면(g 있음) 반 고르기는 숨김 — 반은 목차가 준 classNo. 게임 줄은 온라인 토글 게임끼리 오가기용으로 남김(선생님 12-18)
+if(qs.get('g')) document.getElementById('selW').style.display = 'none';
 const PT = [['team','👥 조편성 수정'],['guide','📖 보드게임 설명'],['game','🎮 게임 화면 (학생들 하는 것 보기)'],['fb','💬 소감 모아 보기']];
 let page = qs.get('p') || 'game';
 function ptabs(){
@@ -111,31 +113,38 @@ function drawGuide(){
   document.getElementById('pGuide').innerHTML = h;
 }
 /* 조편성: 자리 배치(__seat20) 모둠이 기본, 여기서 바꾸면 rooms/{반}__bgplay/teams/{번호}=모둠(0=빠짐). 이 반의 온라인 게임 모두에 같이 쓰인다. */
-let SEAT = null, TEAMS = null, teamOff = null;
+let SEAT = null, TEAMS = null, TEAMN = null, teamOff = null, teamNOff = null;
 async function loadTeam(){
   const box = document.getElementById('pTeam'); box.innerHTML = '<div class="box">불러오는 중…</div>';
   db = db || await SV.db();
   try{ SEAT = (await db.ref('rooms/'+SV.sanitize(cls)+'__seat20').once('value')).val() || {}; }catch(e){ SEAT = {}; }
+  if(teamNOff) teamNOff(); const rn = db.ref(BGP.base(cls)+'/teamN'); const cbn = s=>{ TEAMN = s.val() || null; if(SEAT) drawTeam(); }; rn.on('value', cbn); teamNOff = ()=> rn.off('value', cbn);
   if(teamOff) teamOff(); const r = db.ref(BGP.base(cls)+'/teams'); const cb = s=>{ TEAMS = s.val() || null; drawTeam(); }; r.on('value', cb); teamOff = ()=> r.off('value', cb);
 }
 function drawTeam(){
   const box = document.getElementById('pTeam');
   const roster = (Array.isArray(SEAT.roster) ? SEAT.roster : Object.values(SEAT.roster||{})).filter(Boolean).sort((a,b)=>+a.no-+b.no);
   if(!roster.length){ box.innerHTML = '<div class="box"><p>이 반은 자리 배치(명단)가 아직 없어요. 학생은 게임 화면에서 모둠을 직접 골라 들어가요.</p></div>'; return; }
-  const sg = BGP.seatGroups(SEAT), N = BGP.MAX_GROUP;
+  const sg = BGP.seatGroups(SEAT);
+  // 모둠 수: 선생님이 정한 수(teamN)가 먼저, 없으면 자리 배치·조편성에 나온 가장 큰 모둠 번호(선생님 12-18: 6개 고정 아님)
+  let used = 0; roster.forEach(r=>{ const a = BGP.assigned(+r.no, TEAMS, sg); if(a > used) used = a; });
+  const N = Math.max(TEAMN || used || 1, used);
   const inGame = {}; Object.keys(cur||{}).forEach(k=>{ const P = (cur[k]&&cur[k].players)||{}; Object.keys(P).forEach(x=>{ inGame[+P[x].no] = k+'모둠 '+(cur[k].phase==='play'?'게임 중':cur[k].phase==='done'?'끝':'대기'); }); });
   const cols = {}; for(let i=0;i<=N;i++) cols[i] = []; cols.none = [];
   roster.forEach(r=>{ const a = BGP.assigned(+r.no, TEAMS, sg); (a==null ? cols.none : cols[a] || cols.none).push(r); });
   const sel = r=>{ const a = BGP.assigned(+r.no, TEAMS, sg); let o = '<select data-no="'+E(r.no)+'"><option value="">-</option>'; for(let i=1;i<=N;i++) o += '<option value="'+i+'"'+(a===i?' selected':'')+'>'+i+'모둠</option>'; return o+'<option value="0"'+(a===0?' selected':'')+'>빠짐</option></select>'; };
   const chip = r=> '<div class="chip"><span>'+E(r.no)+'번 '+E(r.name)+(inGame[+r.no]?'<br><small>🎮 '+E(inGame[+r.no])+'</small>':'')+'</span>'+sel(r)+'</div>';
   let h = '<div class="box"><h2 style="margin:0 0 6px;font-size:16px">👥 '+cls+'반 조편성</h2><p class="hint">처음엔 자리 배치 모둠 그대로예요. 학생 옆 칸에서 모둠을 바꾸면 바로 저장되고, 학생 화면은 기다리는 중이면 새 모둠으로 옮겨 가요(게임 중인 판은 그대로 — 필요하면 게임 화면에서 그 모둠을 비워 주세요). 결석한 학생은 <b>빠짐</b>. 이 반의 온라인 게임 모두에 같이 쓰여요.</p>'
+    + '<span style="font-weight:bold">모둠 '+N+'개</span> <button class="b" id="tmAdd">＋ 모둠 늘리기</button><button class="b" id="tmDel"'+(N<=1?' disabled':'')+'>－ '+N+'모둠 빼기</button> '
     + '<button class="b" id="tmReset">↺ 자리 배치대로 되돌리기</button> <span class="hint" id="tmSt">'+(TEAMS?'✏️ 선생님이 바꾼 조편성':'자리 배치 그대로')+'</span><div class="tg" style="margin-top:10px">';
-  for(let i=1;i<=N;i++) if(cols[i].length) h += '<div class="col"><h3>'+i+'모둠 <small style="color:#666">'+cols[i].length+'명</small></h3>'+cols[i].map(chip).join('')+'</div>';
+  for(let i=1;i<=N;i++) h += '<div class="col"><h3>'+i+'모둠 <small style="color:#666">'+cols[i].length+'명</small></h3>'+cols[i].map(chip).join('')+'</div>';
   if(cols[0].length) h += '<div class="col out"><h3>🚫 빠짐</h3>'+cols[0].map(chip).join('')+'</div>';
   if(cols.none.length) h += '<div class="col none"><h3>정하지 않음</h3>'+cols.none.map(chip).join('')+'</div>';
   box.innerHTML = h + '</div></div>';
   box.querySelectorAll('select[data-no]').forEach(x=> x.onchange = ()=>{ const v = x.value; db.ref(BGP.base(cls)+'/teams/'+SV.sanitize(x.dataset.no)).set(v===''?null:+v); });
-  document.getElementById('tmReset').onclick = ()=>{ if(confirm(cls+'반 조편성을 자리 배치대로 되돌릴까요?')) db.ref(BGP.base(cls)+'/teams').set(null); };
+  document.getElementById('tmReset').onclick = ()=>{ if(confirm(cls+'반 조편성을 자리 배치대로 되돌릴까요? (모둠 수도 자리 배치대로)')){ db.ref(BGP.base(cls)+'/teams').set(null); db.ref(BGP.base(cls)+'/teamN').set(null); } };
+  document.getElementById('tmAdd').onclick = ()=>{ if(N >= 12){ alert('모둠은 12개까지예요.'); return; } db.ref(BGP.base(cls)+'/teamN').set(N+1); };
+  document.getElementById('tmDel').onclick = ()=>{ if(cols[N] && cols[N].length){ alert(N+'모둠에 학생이 '+cols[N].length+'명 있어요. 먼저 다른 모둠이나 빠짐으로 옮겨 주세요.'); return; } db.ref(BGP.base(cls)+'/teamN').set(N-1); };
 }
 /* 👀 모둠 화면 보기: 학생과 같은 게임 화면을 그대로(지금 차례 학생 기준, 누르기 없음) */
 let watchK = null;
@@ -154,7 +163,7 @@ document.getElementById('tv').onclick = ()=> document.body.classList.toggle('tv'
 let offs = [], db = null, ctlRef = null, gRef = null, cur = {};
 async function load(){
   const G = BGP.GAMES[gid];
-  document.getElementById('ttl').textContent = G.title+' — 교사 화면';
+  document.getElementById('ttl').textContent = G.title+' — '+cls+'반 교사 화면';
   document.getElementById('pv').href = 'bgplay.html?g='+gid+'&preview=1';
   document.getElementById('gcss').textContent = G.css || '';
   watchK = null; drawWatch(); showPage();

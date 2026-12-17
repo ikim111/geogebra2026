@@ -80,7 +80,7 @@ const card = (t,b)=> '<div class="card"><div class="band"></div><div class="in">
 function cover(m){ $v.innerHTML = '<div class="cover">'+m+'</div>'; }
 var PAGES = [['grp','👥 조편성 확인'],['guide','📖 보드게임 설명'],['game','🎮 게임 화면'],['fb','✍️ 소감']];
 let PAGE = null, PVREF = null, FBREC = null;
-let FOLLOWED = false, SEATG = {}, TEAMS = null, ROSTER = {};
+let TEAMN = null, FOLLOWED = false, SEATG = {}, TEAMS = null, ROSTER = {};
 function setAuto(){ const a = BGP.assigned(+prof.number, TEAMS, SEATG); AUTO = a ? String(a) : (a === 0 ? '0' : null); }
 function followTeam(){
   if(!AUTO || AUTO === '0' || !gRoot) return;
@@ -136,6 +136,7 @@ function fakeRef(val){
       (Array.isArray(seat.roster) ? seat.roster : Object.values(seat.roster||{})).forEach(r=>{ if(r) ROSTER[+r.no] = r.name; });
     }catch(e){}
     // 선생님 조편성(teams)이 바뀌면 기다리는 중인 모둠에서 새 모둠으로 옮겨 간다(게임 중인 판은 건드리지 않음)
+    db.ref(base+'/teamN').on('value', s=>{ TEAMN = s.val() || null; render(); });
     db.ref(base+'/teams').on('value', s=>{ TEAMS = s.val() || null; setAuto(); if(FOLLOWED) followTeam(); render(); });
     setAuto();
     gRoot.on('value', s=>{
@@ -231,7 +232,8 @@ function gamePage(pvRef, pv){
 
 function lobbyPick(){
   let h = (AUTO === '0' ? '<p class="hint">👉 선생님 조편성에서 이번 게임은 <b>빠짐</b>으로 되어 있어요. 들어가야 하면 선생님께 말해요.</p>' : AUTO ? '<p class="hint">선생님 조편성으로 나는 <b>'+AUTO+'모둠</b>이에요. 자동으로 못 들어갔으면 직접 눌러요.</p>' : '')+'<p class="hint">우리 모둠 번호를 눌러 들어가요. 같은 모둠 친구들이 다 들어오면 시작해요.</p><div class="grps">';
-  for(let i=1;i<=BGP.MAX_GROUP;i++){
+  const NG = TEAMN || Math.max(BGP.MAX_GROUP, ...Object.keys(groups).map(Number).filter(n=>n>0));
+  for(let i=1;i<=NG;i++){
     const g = groups[i], n = g && g.players ? Object.keys(g.players).length : 0;
     const busy = g && g.phase && g.phase !== 'lobby';
     h += '<button class="b'+(n?' main':'')+'" data-g="'+i+'"'+(busy||n>=G.max?' disabled':'')+'>'+i+'모둠<small>'+(busy?'게임 중':n+'/'+G.max+'명')+'</small></button>';

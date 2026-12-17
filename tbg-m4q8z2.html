@@ -33,7 +33,7 @@
 </style>
 </head>
 <body>
-<header><h1>🎲 보드게임 활동 — 교사 화면 (설명 · 소감)</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
+<header><h1 id="ttl">🎲 보드게임 활동 — 교사 화면 (설명 · 소감)</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
 <div class="wrap">
   <div class="box"><div class="tabs" id="tabs"></div>
     <span id="clsW">반 <select id="cls"></select></span> <span id="sum" style="margin-left:10px;font-size:14px;color:#555;"></span>
@@ -54,10 +54,15 @@ const $cls = document.getElementById('cls');
 for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.textContent=i+'반'; $cls.appendChild(o); }
 $cls.value = cls; $cls.onchange = ()=>{ cls = $cls.value; load(); };
 function tabs(){
-  document.getElementById('tabs').innerHTML = Object.keys(BG).filter(k=>!TAB_HIDE.includes(k)).map(k=>'<button class="tab'+(k===g?' on':'')+'" data-k="'+k+'">'+BG[k].icon+' '+esc(BG[k].name)+'</button>').join('');
+  document.getElementById('tabs').innerHTML = (MYT || Object.keys(BG)).filter(k=>!TAB_HIDE.includes(k)).map(k=>'<button class="tab'+(k===g?' on':'')+'" data-k="'+k+'">'+BG[k].icon+' '+esc(BG[k].name)+'</button>').join('');
   document.querySelectorAll('.tab').forEach(b=> b.onclick = ()=>{ g = b.dataset.k; tabs(); load(); showPage(); });
 }
 const EMBED = qs.get('embed') === '1';
+// 교사 목차에서 들어오면(g 있음) 반 고르기는 숨김 — 반은 목차가 준 classNo(선생님 12-18)
+if(qs.get('g')) document.getElementById('clsW').style.display = 'none';
+// 게임 줄은 같은 목차 토글 안의 게임끼리만 오가게(선생님 12-18)
+const TOGGLES = [['davinci','leodome'],['rummikub','clue','coup'],['sixnimmt','dice','rank']];
+const MYT = qs.get('g') ? (TOGGLES.find(t=> t.includes(qs.get('g'))) || null) : null;
 if(EMBED) document.body.classList.add('embed');
 let page = EMBED ? 'fb' : (qs.get('p') || 'guide');
 function ptabs(){
@@ -84,6 +89,7 @@ let off = null;
 async function load(){
   const G = BG[g];
   document.getElementById('pv').href = 'bgintro.html?g='+g+'&preview=1';
+  if(qs.get('g')) document.getElementById('ttl').textContent = G.icon+' '+G.name+' — '+cls+'반 교사 화면';
   document.getElementById('h1').textContent = '1. '+G.q[0]; document.getElementById('h2').textContent = '2. '+G.q[1];
   const db = await SV.db();
   if(off) off();
