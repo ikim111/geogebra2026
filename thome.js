@@ -1,6 +1,6 @@
 /* 🏠 교사 활동 화면 → 교사 목차(2026-12-17 선생님 요청)
    학생 활동 화면처럼 머리 왼쪽에 🏠 버튼. 누르면 지금 보고 있는 반을 고른 채로 교사 목차(mgmt)로 돌아간다.
-   tdash.js가 불러오고, tdash를 안 쓰는 교사 화면(tai·tfin·tpa5)은 직접 <script src="thome.js">.
+   tdash.js가 불러오고, tdash를 안 쓰는 교사 화면(tai·tfin·tpa5·tsv)은 직접 <script src="thome.js">.
    화면 안의 다른 '교사 목차'·'단원 목록' 링크도 누를 때 지금 반을 붙여 준다. */
 (function(){
   if(window.__tHome) return; window.__tHome = true;
@@ -10,6 +10,7 @@
   const ls = k => { try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } };
   function curRoom(){
     const cands = [
+      (()=>{ try{ return typeof window.tHomeRoom === 'function' ? window.tHomeRoom() : ''; }catch(e){ return ''; } })(),   // 화면이 지금 반을 직접 알려 줄 때(설문 등)
       val('currentRoomLabel'),                       // 대부분의 활동 대시보드(반에 들어간 뒤 '5반', 들어가기 전 '-')
       val('clsSel'), val('cls'),                     // 점수 확인·보드게임·소감 화면의 반 고르기
       document.getElementById('clsSeg') ? ls('tai_cls') : '',   // AI 수업 화면은 고른 반을 tai_cls에 둔다

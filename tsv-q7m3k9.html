@@ -128,6 +128,7 @@ let G = P.get('g') || (_c ? SV.groupOf(_c) : 'b');
 let DB = null, SETRAW = {}, SET = null, ITEMS = [], NUM = {}, RECS = {}, EXP = {}, CLS = 'all', listeners = [];
 const $ = id => document.getElementById(id);
 const esc = SV.esc;
+window.tHomeRoom = ()=> (CLS && CLS !== 'all') ? CLS : (_c || '');   // 🏠 교사 목차로 갈 때 지금 반(thome.js)
 
 /* ---------- 묶음 고르기 ---------- */
 function paintGroups(){
@@ -335,5 +336,6 @@ $('exSave').onclick = async ()=>{
 
 load().catch(e=>{ document.querySelector('.wrap').insertAdjacentHTML('afterbegin', '<div class="card org">연결이 안 돼요: '+esc(e.message||e)+'</div>'); });
 </script>
+<script src="thome.js"></script>
 </body>
 </html>
