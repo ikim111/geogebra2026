@@ -56,13 +56,13 @@
   <div id="pGame" class="pg">
   <div class="box ctrl"><span>지금 상태:</span><span class="st" id="st">-</span>
     <div style="margin-top:8px">
-      <button class="b ok" data-c="run">▶ 시작 / 다시 진행</button>
+      <button class="b ok" data-c="run" id="resume" style="display:none">▶ 다시 진행</button>
       <button class="b warn" data-c="pause">⏸ 모두 멈춤</button>
       <button class="b red" data-c="end">🏁 끝내기</button>
       <button class="b red" id="reset">↺ 처음으로 (모둠 판 비우기)</button>
       <button class="b" id="tv">📺 TV 크게 보기</button>
     </div>
-    <p class="hint">시작 전에도 학생은 모둠을 미리 고를 수 있어요. 멈춤이면 학생 버튼이 잠겨요. 처음으로는 기록을 지우지 않고 보관함으로 옮겨요. 학생 목차 카드 열기·잠그기는 교사 목차에서 해요.</p>
+    <p class="hint">목차 카드가 열려 있으면 모둠마다 바로 시작해요.</p>
   </div>
   <div class="box"><h2 style="margin:0 0 8px;font-size:16px" id="sum">모둠 진행</h2><div class="grid" id="grid">불러오는 중…</div></div>
   <div class="box" id="watchBox" style="display:none"><h2 style="margin:0 0 8px;font-size:16px" id="watchTtl">👀 모둠 화면</h2><p class="hint">학생 화면을 그대로 보여 줘요(지금 차례인 학생 기준, 버튼은 눌리지 않아요). <button class="b" id="watchClose">닫기</button></p><div id="watch"></div></div>
@@ -82,7 +82,7 @@ let cls = qs.get('classNo') || '5';
 const $cls = document.getElementById('cls');
 for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.textContent=i+'반'; $cls.appendChild(o); }
 $cls.value = cls; $cls.onchange = ()=>{ cls = $cls.value; load(); };
-const ST = { wait:['⏳ 시작 전','#757575'], run:['▶ 진행 중','#2e7d32'], pause:['⏸ 멈춤','#ef6c00'], end:['🏁 끝남','#c62828'] };
+const ST = { wait:['▶ 진행 중','#2e7d32'], run:['▶ 진행 중','#2e7d32'], pause:['⏸ 멈춤','#ef6c00'], end:['🏁 끝남','#c62828'] };
 function tabs(){
   document.getElementById('tabs').innerHTML = Object.keys(BGP.GAMES).map(k=>'<button class="tab'+(k===gid?' on':'')+'" data-k="'+k+'">'+E(BGP.GAMES[k].title)+'</button>').join('');
   document.querySelectorAll('.tab').forEach(b=> b.onclick = ()=>{ gid = b.dataset.k; tabs(); load(); });
@@ -121,6 +121,7 @@ async function loadTeam(){
   if(teamNOff) teamNOff(); const rn = db.ref(BGP.base(cls)+'/teamN'); const cbn = s=>{ TEAMN = s.val() || null; if(SEAT) drawTeam(); }; rn.on('value', cbn); teamNOff = ()=> rn.off('value', cbn);
   if(teamOff) teamOff(); const r = db.ref(BGP.base(cls)+'/teams'); const cb = s=>{ TEAMS = s.val() || null; drawTeam(); }; r.on('value', cb); teamOff = ()=> r.off('value', cb);
 }
+const UNDO = []; /* 조편성 한 칸씩 되돌리기(12-18) */
 function drawTeam(){
   const box = document.getElementById('pTeam');
   const roster = (Array.isArray(SEAT.roster) ? SEAT.roster : Object.values(SEAT.roster||{})).filter(Boolean).sort((a,b)=>+a.no-+b.no);
@@ -136,12 +137,13 @@ function drawTeam(){
   const chip = r=> '<div class="chip"><span>'+E(r.no)+'번 '+E(r.name)+(inGame[+r.no]?'<br><small>🎮 '+E(inGame[+r.no])+'</small>':'')+'</span>'+sel(r)+'</div>';
   let h = '<div class="box"><h2 style="margin:0 0 6px;font-size:16px">👥 '+cls+'반 조편성</h2><p class="hint">처음엔 자리 배치 모둠 그대로예요. 학생 옆 칸에서 모둠을 바꾸면 바로 저장되고, 학생 화면은 기다리는 중이면 새 모둠으로 옮겨 가요(게임 중인 판은 그대로 — 필요하면 게임 화면에서 그 모둠을 비워 주세요). 결석한 학생은 <b>빠짐</b>. 이 반의 온라인 게임 모두에 같이 쓰여요.</p>'
     + '<span style="font-weight:bold">모둠 '+N+'개</span> <button class="b" id="tmAdd">＋ 모둠 늘리기</button><button class="b" id="tmDel"'+(N<=1?' disabled':'')+'>－ '+N+'모둠 빼기</button> '
-    + '<button class="b" id="tmReset">↺ 자리 배치대로 되돌리기</button> <span class="hint" id="tmSt">'+(TEAMS?'✏️ 선생님이 바꾼 조편성':'자리 배치 그대로')+'</span><div class="tg" style="margin-top:10px">';
+    + (UNDO.length && UNDO[UNDO.length-1].cls===cls ? '<button class="b" id="tmUndo">↶ 방금 바꾼 것 되돌리기</button> ' : '')+'<button class="b" id="tmReset">↺ 자리 배치대로 되돌리기</button> <span class="hint" id="tmSt">'+(TEAMS?'✏️ 선생님이 바꾼 조편성':'자리 배치 그대로')+'</span><div class="tg" style="margin-top:10px">';
   for(let i=1;i<=N;i++) h += '<div class="col"><h3>'+i+'모둠 <small style="color:#666">'+cols[i].length+'명</small></h3>'+cols[i].map(chip).join('')+'</div>';
   if(cols[0].length) h += '<div class="col out"><h3>🚫 빠짐</h3>'+cols[0].map(chip).join('')+'</div>';
   if(cols.none.length) h += '<div class="col none"><h3>정하지 않음</h3>'+cols.none.map(chip).join('')+'</div>';
   box.innerHTML = h + '</div></div>';
-  box.querySelectorAll('select[data-no]').forEach(x=> x.onchange = ()=>{ const v = x.value; db.ref(BGP.base(cls)+'/teams/'+SV.sanitize(x.dataset.no)).set(v===''?null:+v); });
+  box.querySelectorAll('select[data-no]').forEach(x=> x.onchange = ()=>{ const v = x.value, k = SV.sanitize(x.dataset.no); UNDO.push({cls, k, v: TEAMS && TEAMS[k]!=null ? TEAMS[k] : null}); db.ref(BGP.base(cls)+'/teams/'+k).set(v===''?null:+v); });
+  const ub = document.getElementById('tmUndo'); if(ub) ub.onclick = ()=>{ const u = UNDO.pop(); if(!u || u.cls !== cls) return; db.ref(BGP.base(cls)+'/teams/'+u.k).set(u.v); drawTeam(); };
   document.getElementById('tmReset').onclick = ()=>{ if(confirm(cls+'반 조편성을 자리 배치대로 되돌릴까요? (모둠 수도 자리 배치대로)')){ db.ref(BGP.base(cls)+'/teams').set(null); db.ref(BGP.base(cls)+'/teamN').set(null); } };
   document.getElementById('tmAdd').onclick = ()=>{ if(N >= 12){ alert('모둠은 12개까지예요.'); return; } db.ref(BGP.base(cls)+'/teamN').set(N+1); };
   document.getElementById('tmDel').onclick = ()=>{ if(cols[N] && cols[N].length){ alert(N+'모둠에 학생이 '+cols[N].length+'명 있어요. 먼저 다른 모둠이나 빠짐으로 옮겨 주세요.'); return; } db.ref(BGP.base(cls)+'/teamN').set(N-1); };
@@ -171,7 +173,7 @@ async function load(){
   offs.forEach(f=>f()); offs = [];
   const base = BGP.base(cls);
   ctlRef = db.ref(base+'/control/'+gid); gRef = db.ref(base+'/'+gid+'/groups');
-  const c1 = s=>{ const v = s.val()||{st:'wait'}; const t = ST[v.st]||ST.wait; const el = document.getElementById('st'); el.textContent = t[0]; el.style.background = t[1]+'22'; el.style.color = t[1]; };
+  const c1 = s=>{ const v = s.val()||{st:'wait'}; const t = ST[v.st]||ST.wait; const el = document.getElementById('st'); el.textContent = t[0]; el.style.background = t[1]+'22'; el.style.color = t[1]; const rs = document.getElementById('resume'); if(rs) rs.style.display = (v.st==='pause'||v.st==='end') ? '' : 'none'; };
   const c2 = s=>{ cur = s.val()||{}; draw(); };
   ctlRef.on('value', c1); gRef.on('value', c2);
   offs.push(()=> ctlRef.off('value', c1), ()=> gRef.off('value', c2));

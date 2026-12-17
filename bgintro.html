@@ -42,6 +42,7 @@
   .pv{text-align:center;font-size:12.5px;font-weight:bold;color:#0052a3;background:#e8f0fe;border-bottom:1px solid #b3d1ff;padding:8px;}
   .vbox{position:relative;width:100%;aspect-ratio:16/9;margin:12px 0 4px;border-radius:10px;overflow:hidden;background:#000;}.vbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
 .pics{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 14px}.pics img{max-width:100%;height:auto;border:1px solid #ddd;border-radius:6px;background:#fff}.pnote{font-size:12px;color:#777;margin-top:-8px}
+.ptabs{display:flex;gap:8px;margin:12px 0 4px}.ptabs button{flex:1;min-height:46px;border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer}.ptabs button.on{background:#1565c0;color:#fff}
 </style>
 </head>
 <body>
@@ -79,7 +80,8 @@ let ref = null;
       rec = (await ref.once('value')).val() || {};
     }catch(e){ fail('연결이 잘 안 돼요. 인터넷을 확인하고 새로고침해 주세요.'); return; }
   }
-  let h = '';
+  /* 탭 [설명][소감] — 온라인 게임 화면과 같게(선생님 점검 3번, 12-18) */
+  let h = '<div class="ptabs"><button data-p="g" class="on">📖 보드게임 설명</button><button data-p="f">✍️ 소감</button></div><div id="pg_g">';
   h += card('🎲 어떤 게임?', '<p>'+esc(G.what)+'</p>');
   h += card('👥 인원 · 시간 · 준비물', '<p>'+esc(G.info)+'</p>');
   // 규칙 영상은 화면 안에서 바로 재생(선생님 요청 12-15). 학교에서 막히면 새 창 버튼으로.
@@ -90,9 +92,12 @@ let ref = null;
   // 그림 칸(선생님 자료 그림 그대로, 레오나르돔 12-18)
   if(G.pics) h += card('🧩 쌓는 무늬', G.pics.map(p=>'<p><b>'+esc(p.t)+'</b></p><div class="pics">'+p.src.map(u=>'<img src="'+esc(u)+'" alt="'+esc(p.t)+'">').join('')+'</div>'+(p.note?'<p class="pnote">'+esc(p.note)+'</p>':'')).join(''));
   if(G.math) h += card('🔢 게임 속 수학', '<p>'+esc(G.math)+'</p>');
+  h += '<div class="nav"><button class="btn" data-go="f">✍️ 해 보고 나서 소감 쓰러 가기 →</button></div></div><div id="pg_f" style="display:none">';
   h += card('✍️ 해 보고 나서 (소감)', G.q.map((q,i)=>'<label for="a'+(i+1)+'">'+(i+1)+'. '+esc(q)+'</label><textarea id="a'+(i+1)+'" placeholder="2~3줄로 써 보세요">'+esc(rec['a'+(i+1)]||'')+'</textarea>').join('')
-       + '<div class="nav"><span class="st" id="st">'+(rec.at?'✓ 저장됨':'')+'</span><button class="btn ok" id="save">저장하기</button></div>');
+       + '<div class="nav"><span class="st" id="st">'+(rec.at?'✓ 저장됨':'')+'</span><button class="btn ok" id="save">저장하기</button></div>') + '</div>';
   $v.innerHTML = h;
+  const goP = p=>{ ['g','f'].forEach(x=> document.getElementById('pg_'+x).style.display = x===p ? '' : 'none'); $v.querySelectorAll('.ptabs button').forEach(b=> b.classList.toggle('on', b.dataset.p===p)); scrollTo(0,0); };
+  $v.querySelectorAll('[data-p],[data-go]').forEach(b=> b.onclick = ()=> goP(b.dataset.p||b.dataset.go));
   if(rec.at) document.getElementById('st').className = 'st ok';
   document.getElementById('save').onclick = async ()=>{
     const st = document.getElementById('st');

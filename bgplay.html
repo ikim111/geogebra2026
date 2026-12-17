@@ -204,7 +204,6 @@ function grpPage(pvRef, pv){
 }
 function gamePage(pvRef, pv){
   if(!pv && ctl.st === 'end'){ cover('🏁 선생님이 게임을 끝냈어요.<br>소감을 쓰러 가 볼까요?<br><br><button class="b main" onclick="PAGE=\'fb\';render()">✍️ 소감 쓰기</button>'); return; }
-  if(!pv && ctl.st !== 'run' && ctl.st !== 'pause' && !myGrp){ /* 시작 전에도 모둠은 미리 고를 수 있게 */ }
   if(!myGrp || !groups[myGrp]){ $v.innerHTML = card('🎮 게임 화면', '<p>아직 모둠에 들어가지 않았어요.</p>')+goBtn('grp','👥 조편성 확인으로'); return; }
   const ref = pv ? pvRef : gRoot.child(String(myGrp));
   const g = groups[myGrp];
@@ -217,7 +216,7 @@ function gamePage(pvRef, pv){
      + (g.phase==='done' ? '<button class="b main" id="again">🔁 이 모둠으로 다시 하기</button>' : ''))
      + goBtn('fb','✍️ 소감 쓰러 가기');
   const box = document.getElementById('game');
-  const playing = g.phase === 'play' && (pv || ctl.st === 'run');
+  const playing = g.phase === 'play' && (pv || ctlOn());
   // 미리보기는 지금 차례인 사람이 '나'
   const me = pv ? (G.previewMe ? G.previewMe(g) : g.order[g.turn]) : ME;
   const A = {
@@ -230,6 +229,8 @@ function gamePage(pvRef, pv){
   if(ag) ag.onclick = ()=> BGP.tx(ref, g2=>{ if(g2.phase!=='done') return; g2.phase='lobby'; g2.log=[]; g2.s=null; g2.winner=null; return g2; });
 }
 
+/* 선생님 ▶시작 없음(12-18): 목차 카드가 열려 있으면 바로 진행, 멈춤·끝만 막음 */
+function ctlOn(){ return ctl.st !== 'pause' && ctl.st !== 'end'; }
 function lobbyPick(){
   let h = (AUTO === '0' ? '<p class="hint">👉 선생님 조편성에서 이번 게임은 <b>빠짐</b>으로 되어 있어요. 들어가야 하면 선생님께 말해요.</p>' : AUTO ? '<p class="hint">선생님 조편성으로 나는 <b>'+AUTO+'모둠</b>이에요. 자동으로 못 들어갔으면 직접 눌러요.</p>' : '')+'<p class="hint">우리 모둠 번호를 눌러 들어가요. 같은 모둠 친구들이 다 들어오면 시작해요.</p><div class="grps">';
   const NG = TEAMN || Math.max(BGP.MAX_GROUP, ...Object.keys(groups).map(Number).filter(n=>n>0));
@@ -239,7 +240,6 @@ function lobbyPick(){
     h += '<button class="b'+(n?' main':'')+'" data-g="'+i+'"'+(busy||n>=G.max?' disabled':'')+'>'+i+'모둠<small>'+(busy?'게임 중':n+'/'+G.max+'명')+'</small></button>';
   }
   h += '</div>';
-  if(ctl.st !== 'run') h += '<p class="hint" style="margin-top:10px">⏳ 아직 선생님이 시작하지 않았어요. 모둠은 미리 골라 둘 수 있어요.</p>';
   $v.innerHTML = card('👥 모둠 고르기', h);
   $v.querySelectorAll('[data-g]').forEach(b=> b.onclick = ()=> join(b.dataset.g));
 }
@@ -256,12 +256,12 @@ function join(n){
 
 function lobbyWait(ref, g){
   const ks = Object.keys(g.players||{}).sort((a,b)=> (+g.players[a].no||0)-(+g.players[b].no||0));
-  const n = ks.length, run = ctl.st === 'run';
+  const n = ks.length, run = ctlOn();
   let h = '<p>들어온 친구 '+n+'명 (게임은 '+G.min+'~'+G.max+'명)</p><ol>'+ks.map(k=>'<li>'+E(g.players[k].no)+'번 '+E(g.players[k].name)+'</li>').join('')+'</ol>';
   h += '<div style="margin-top:10px">';
   h += '<button class="b ok" id="go"'+(n>=G.min && run?'':' disabled')+'>▶ 게임 시작</button>';
   h += '<button class="b" id="out">모둠 나가기</button></div>';
-  if(!run) h += '<p class="hint">👉 선생님이 시작하면 [게임 시작]이 눌려요.</p>';
+  if(!run) h += '<p class="hint">⏸ 선생님이 잠깐 멈췄어요.</p>';
   else if(n < G.min) h += '<p class="hint">👉 '+G.min+'명 이상 모이면 시작할 수 있어요.</p>';
   h += '<p class="hint">순서는 번호가 작은 사람부터예요.</p>';
   $v.innerHTML = card(myGrp+'모둠 — 친구 기다리는 중', h);
@@ -272,7 +272,7 @@ function lobbyWait(ref, g){
     g2.turn = 0; g2.turns = 0; g2.log = []; g2.s = G.init(g2.order); g2.phase = 'play'; g2.startAt = Date.now();
     return g2;
   });
-  document.getElementById('out').onclick = ()=> BGP.tx(ref, g2=>{ if(g2.phase !== 'lobby') return; delete g2.players[ME]; if(!Object.keys(g2.players).length) return null; return g2; });
+  document.getElementById('out').onclick = ()=> confirm('정말 모둠에서 나갈까요?') && BGP.tx(ref, g2=>{ if(g2.phase !== 'lobby') return; delete g2.players[ME]; if(!Object.keys(g2.players).length) return null; return g2; });
 }
 </script>
 <script src="sdash.js"></script>
