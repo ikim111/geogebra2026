@@ -28,8 +28,8 @@
   .steps .sn.full{color:#1565c0;font-weight:700;}
   .steps .ln{flex:1 1 6px;max-width:30px;height:2px;background:#c5cae9;margin-top:15px;}
   .steps .ln.done{background:#1565c0;}
-  .sbar .ptl{font-weight:700;font-size:14.5px;color:#1565c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:12px;flex:0 1 auto;}
-  .cntq{font-size:13px;color:#5b6680;text-align:center;}
+  .sbar .ptl{font-size:14.5px;color:#5b6680;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:12px;flex:0 1 auto;}
+  .sbar .ptl b{color:#1565c0;font-size:17px;}
   .wrap{max-width:880px;margin:0 auto;padding:8px 14px 40px;}
   .sc,.qb{background:#fff;border:1px solid #d9dfeb;border-radius:14px;padding:18px;margin:14px 0;}
   .part{font-size:22px;font-weight:800;margin:22px 0 4px;color:#1565c0;}
@@ -154,7 +154,6 @@ function render(focusId){
   const pg = PAGES[pos];
   document.getElementById('sbar').style.display = '';
   // 12-17 선생님: 위에는 쪽 동그라미(①~⑥, 지난 쪽 채움·지금 쪽 테두리), 문항 수는 아래 [다음 쪽] 옆에
-  document.getElementById('ptl').textContent = pg.title;
   let h = pg.title ? '<div class="part">'+SV.esc(pg.title)+'</div>' : '';
   pg.idx.forEach(i=>{
     const it = ITEMS[i];
@@ -174,7 +173,7 @@ function render(focusId){
     }
     h += '</div>';
   });
-  h += '<div class="sc"><div class="nav" style="margin-top:0;"><button class="btn" id="prev">‹ 이전</button><span class="cntq" id="cntq"></span><button class="btn main" id="next">'+(pos === PAGES.length-1 ? '다 했어요 ›' : '다음 쪽 ›')+'</button></div><div class="why" id="why"></div></div>';
+  h += '<div class="sc"><div class="nav" style="margin-top:0;"><button class="btn" id="prev">‹ 이전</button><span></span><button class="btn main" id="next">'+(pos === PAGES.length-1 ? '다 했어요 ›' : '다음 쪽 ›')+'</button></div><div class="why" id="why"></div></div>';
   $view.innerHTML = h;
   const nextBtn = document.getElementById('next'), why = document.getElementById('why');
   // 조건 문항(예: 41번에 따라 42·43번)은 같은 쪽 안에서 바로 보이고 사라진다
@@ -185,7 +184,8 @@ function render(focusId){
   const isAns = it=> it.k === 'text' ? textOk(it) : it.k === 'one' ? typeof rec.a[it.id] === 'number' : SV.manyList(rec.a[it.id]).length > 0;
   const paintCnt = ()=>{
     const all = qIdx().map(i=> ITEMS[i]), here = all.filter(it=> pg.idx.includes(ITEMS.indexOf(it)));
-    document.getElementById('cntq').innerHTML = '이 쪽 <b>'+here.filter(isAns).length+'/'+here.length+'</b> · 전체 '+all.filter(isAns).length+'/'+all.length;
+    // 12-17 선생님: 아래 표시는 빼고 위 오른쪽에 전체 문항 진행
+    document.getElementById('ptl').innerHTML = '전체 <b>'+all.filter(isAns).length+'</b>/'+all.length;
 
     // 위 쪽 동그라미: 번호 + 그 쪽 답한 수/문항 수(다 하면 파랗게 채움, 지금 쪽은 테두리)
     document.getElementById('steps').innerHTML = PAGES.map((p,k)=>{
