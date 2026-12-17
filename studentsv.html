@@ -19,10 +19,14 @@
   .who{font-size:13px;opacity:.9;}
   .sbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #d9dfeb;}
   .sbar .w{max-width:880px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;}
-  .sbar .ptl{font-weight:700;font-size:14px;color:#1565c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;}
-  .sbar .bar{flex:1 1 120px;height:10px;background:#e3eefb;border-radius:6px;overflow:hidden;}
-  .sbar .bar i{display:block;height:100%;background:#1565c0;transition:width .2s;}
-  .sbar .pn{font-size:13px;color:#5b6680;white-space:nowrap;}
+  .steps{display:flex;align-items:center;gap:0;flex:1 1 auto;}
+  .steps .st{width:30px;height:30px;border-radius:50%;border:2px solid #c5cae9;color:#8a93ad;background:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 auto;}
+  .steps .st.done{background:#1565c0;border-color:#1565c0;color:#fff;}
+  .steps .st.now{border-color:#1565c0;color:#1565c0;box-shadow:0 0 0 3px #e3eefb;}
+  .steps .ln{flex:1 1 8px;max-width:36px;height:2px;background:#c5cae9;}
+  .steps .ln.done{background:#1565c0;}
+  .sbar .ptl{font-weight:700;font-size:14.5px;color:#1565c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:12px;flex:0 1 auto;}
+  .cntq{font-size:13px;color:#5b6680;text-align:center;}
   .wrap{max-width:880px;margin:0 auto;padding:8px 14px 40px;}
   .sc,.qb{background:#fff;border:1px solid #d9dfeb;border-radius:14px;padding:18px;margin:14px 0;}
   .part{font-size:22px;font-weight:800;margin:22px 0 4px;color:#1565c0;}
@@ -58,7 +62,7 @@
 <body>
 <div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 답은 저장되지 않아요</div>
 <div class="top"><header><h1>📋 2학기 수학 수업 되돌아보기</h1><span class="who" id="who"></span><a href="student.html">목차</a></header></div>
-<div class="sbar" id="sbar" style="display:none;"><div class="w"><span class="ptl" id="ptl"></span><div class="bar"><i id="pbar"></i></div><span class="pn" id="pn"></span></div></div>
+<div class="sbar" id="sbar" style="display:none;"><div class="w"><div class="steps" id="steps"></div><span class="ptl" id="ptl"></span></div></div>
 <div class="wrap"><div id="view"><div class="sc msg">불러오는 중…</div></div></div>
 <div id="modal"><div class="box">
   <b style="font-size:16px;">제출할까요?</b>
@@ -146,8 +150,9 @@ function render(focusId){
   if(pos >= PAGES.length){ window.scrollTo(0,0); return renderEnd(); }
   const pg = PAGES[pos];
   document.getElementById('sbar').style.display = '';
-  document.getElementById('ptl').textContent = pg.title; document.getElementById('pn').textContent = (pos+1)+' / '+PAGES.length+' 쪽';
-  document.getElementById('pbar').style.width = Math.round((pos+1)/PAGES.length*100)+'%';
+  // 12-17 선생님: 위에는 쪽 동그라미(①~⑥, 지난 쪽 채움·지금 쪽 테두리), 문항 수는 아래 [다음 쪽] 옆에
+  document.getElementById('ptl').textContent = pg.title;
+  document.getElementById('steps').innerHTML = PAGES.map((p,k)=> (k ? '<i class="ln'+(k <= pos ? ' done' : '')+'"></i>' : '') + '<span class="st'+(k < pos ? ' done' : k === pos ? ' now' : '')+'" title="'+SV.esc(p.title)+'">'+(k+1)+'</span>').join('');
   let h = pg.title ? '<div class="part">'+SV.esc(pg.title)+'</div>' : '';
   pg.idx.forEach(i=>{
     const it = ITEMS[i];
@@ -167,7 +172,7 @@ function render(focusId){
     }
     h += '</div>';
   });
-  h += '<div class="sc"><div class="nav" style="margin-top:0;"><button class="btn" id="prev">‹ 이전</button><button class="btn main" id="next">'+(pos === PAGES.length-1 ? '다 했어요 ›' : '다음 쪽 ›')+'</button></div><div class="why" id="why"></div></div>';
+  h += '<div class="sc"><div class="nav" style="margin-top:0;"><button class="btn" id="prev">‹ 이전</button><span class="cntq" id="cntq"></span><button class="btn main" id="next">'+(pos === PAGES.length-1 ? '다 했어요 ›' : '다음 쪽 ›')+'</button></div><div class="why" id="why"></div></div>';
   $view.innerHTML = h;
   const nextBtn = document.getElementById('next'), why = document.getElementById('why');
   // 조건 문항(예: 41번에 따라 42·43번)은 같은 쪽 안에서 바로 보이고 사라진다
@@ -175,7 +180,12 @@ function render(focusId){
     pg.idx.forEach(i=>{ const it = ITEMS[i]; if(!SV.isQ(it)) return; const el = document.getElementById('qb_'+it.id); if(el) el.style.display = SV.visible(it, rec.a) ? '' : 'none'; });
     pg.idx.forEach(i=>{ const it = ITEMS[i]; if(it.k !== 'note') return; const el = $view.querySelector('[data-note="'+i+'"]'); const nx = ITEMS.slice(i+1).find(x=> SV.isQ(x)); if(el && nx && pg.idx.includes(ITEMS.indexOf(nx))) el.style.display = SV.visible(nx, rec.a) ? '' : 'none'; });
   };
-  const paintNext = ()=>{
+  const isAns = it=> it.k === 'text' ? textOk(it) : it.k === 'one' ? typeof rec.a[it.id] === 'number' : SV.manyList(rec.a[it.id]).length > 0;
+  const paintCnt = ()=>{
+    const all = qIdx().map(i=> ITEMS[i]), here = all.filter(it=> pg.idx.includes(ITEMS.indexOf(it)));
+    document.getElementById('cntq').innerHTML = '이 쪽 <b>'+here.filter(isAns).length+'/'+here.length+'</b> · 전체 '+all.filter(isAns).length+'/'+all.length;
+  };
+  const paintNext = ()=>{ paintCnt();
     const bad = pg.idx.filter(i=> ITEMS[i].k === 'text' && SV.visible(ITEMS[i], rec.a) && !textOk(ITEMS[i])).map(i=> NUM[ITEMS[i].id]+'번');
     nextBtn.disabled = bad.length > 0;
     why.textContent = bad.length ? '👉 '+bad.join('·')+': '+SV.MIN_TEXT+'자 넘게 쓰거나 \'쓸 내용이 없어요\'를 고르면 넘어갈 수 있어요' : '';
