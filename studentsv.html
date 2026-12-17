@@ -19,15 +19,17 @@
   .who{font-size:13px;opacity:.9;}
   .sbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #d9dfeb;}
   .sbar .w{max-width:880px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;}
-  .steps{display:flex;align-items:flex-start;gap:0;flex:1 1 auto;}
-  .steps .sp{display:flex;flex-direction:column;align-items:center;flex:0 0 auto;width:40px;}
-  .steps .st{width:30px;height:30px;border-radius:50%;border:2px solid #c5cae9;color:#8a93ad;background:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;}
-  .steps .st.done{background:#1565c0;border-color:#1565c0;color:#fff;}
-  .steps .st.now{border-color:#1565c0;color:#1565c0;box-shadow:0 0 0 3px #e3eefb;}
-  .steps .sn{font-size:11.5px;color:#8a93ad;margin-top:2px;white-space:nowrap;}
-  .steps .sn.full{color:#1565c0;font-weight:700;}
-  .steps .ln{flex:1 1 6px;max-width:30px;height:2px;background:#c5cae9;margin-top:15px;}
-  .steps .ln.done{background:#1565c0;}
+  /* 12-17: 위 두 줄 — 1줄 ①~⑥ 지금 위치(파랑 = 선택됨), 2줄 부마다 진행 막대(초록 = 완료, 다른 활동의 '완료 n / m' 막대와 같은 모양) */
+  .steps{display:flex;align-items:flex-start;gap:8px;flex:1 1 auto;}
+  .steps .col{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;}
+  .steps .st{width:28px;height:28px;border-radius:50%;border:2px solid #c5cae9;color:#8a93ad;background:#fff;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700;}
+  .steps .col.full .st{border-color:#2e7d32;color:#2e7d32;}
+  .steps .col.now .st{background:#1565c0;border-color:#1565c0;color:#fff;}
+  .steps .bar{width:100%;height:10px;background:#e3e5e8;border-radius:6px;overflow:hidden;}
+  .steps .bar i{display:block;height:100%;background:#2e7d32;transition:width .3s;}
+  .steps .cap{font-size:11.5px;color:#8a93ad;white-space:nowrap;}
+  .steps .col.now .cap{color:#1565c0;font-weight:700;}
+  .steps .tot{flex:0 0 auto;align-self:center;font-size:13px;color:#52514e;white-space:nowrap;padding-left:4px;} .steps .tot b{color:#2e7d32;}
   .sbar .ptl{font-size:14.5px;color:#5b6680;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:12px;flex:0 1 auto;}
   .sbar .ptl b{color:#1565c0;font-size:17px;}
   .wrap{max-width:880px;margin:0 auto;padding:8px 14px 40px;}
@@ -65,7 +67,7 @@
 <body>
 <div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 답은 저장되지 않아요</div>
 <div class="top"><header><h1>📋 2학기 수학 수업 되돌아보기</h1><span class="who" id="who"></span><a href="student.html">목차</a></header></div>
-<div class="sbar" id="sbar" style="display:none;"><div class="w"><div class="steps" id="steps"></div><span class="ptl" id="ptl"></span></div></div>
+<div class="sbar" id="sbar" style="display:none;"><div class="w"><div class="steps" id="steps"></div></div></div>
 <div class="wrap"><div id="view"><div class="sc msg">불러오는 중…</div></div></div>
 <div id="modal"><div class="box">
   <b style="font-size:16px;">제출할까요?</b>
@@ -78,7 +80,8 @@
 <script>
 const qs = new URLSearchParams(location.search);
 const PREVIEW = qs.get('preview') === '1';
-const TEST = qs.get('test') === '1';   // 🧪 12-17 실제 저장 시험용: 잠금을 건너뛰고 기록에 test:true를 남김(교사 화면 결과·엑셀에서 빠짐)
+const TEST = qs.get('test') === '1';
+   // 🧪 12-17 실제 저장 시험용: 잠금을 건너뛰고 기록에 test:true를 남김(교사 화면 결과·엑셀에서 빠짐)
 let prof = null;
 try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
 if(qs.get('classNo')) prof = { classNo: qs.get('classNo'), number: qs.get('number')||'', name: qs.get('name')||'' };
@@ -185,13 +188,13 @@ function render(focusId){
   const paintCnt = ()=>{
     const all = qIdx().map(i=> ITEMS[i]), here = all.filter(it=> pg.idx.includes(ITEMS.indexOf(it)));
     // 12-17 선생님: 아래 표시는 빼고 위 오른쪽에 전체 문항 진행
-    document.getElementById('ptl').innerHTML = '전체 <b>'+all.filter(isAns).length+'</b>/'+all.length;
-
-    // 위 쪽 동그라미: 번호 + 그 쪽 답한 수/문항 수(다 하면 파랗게 채움, 지금 쪽은 테두리)
+    // 12-17 선생님 안: 위 두 줄 — 1줄 ①~⑥ 지금 위치, 2줄 부마다 진행률 막대(문항 수만큼 폭)
+    // 12-17 선생님 안: 1줄 ①~⑥ 지금 위치, 2줄 부마다 진행 막대
+    const na = all.filter(isAns).length;
     document.getElementById('steps').innerHTML = PAGES.map((p,k)=>{
       const qs = qIdx().filter(i=> p.idx.includes(i)).map(i=> ITEMS[i]), n = qs.filter(isAns).length, full = qs.length && n === qs.length;
-      return (k ? '<i class="ln'+(k <= pos ? ' done' : '')+'"></i>' : '') + '<span class="sp" title="'+SV.esc(p.title)+'"><span class="st'+(full ? ' done' : '')+(k === pos ? ' now' : '')+'">'+(k+1)+'</span><span class="sn'+(full ? ' full' : '')+'">'+n+'/'+qs.length+'</span></span>';
-    }).join('');
+      return '<div class="col'+(full ? ' full' : '')+(k === pos ? ' now' : '')+'" title="'+SV.esc(p.title)+'"><span class="st">'+(k+1)+'</span><span class="bar"><i style="width:'+(qs.length ? Math.round(n/qs.length*100) : 0)+'%"></i></span><span class="cap">'+n+'/'+qs.length+'</span></div>';
+    }).join('') + '<span class="tot">완료 <b>'+na+'</b> / '+all.length+'</span>';
   };
   const paintNext = ()=>{ paintCnt();
     const bad = pg.idx.filter(i=> ITEMS[i].k === 'text' && SV.visible(ITEMS[i], rec.a) && !textOk(ITEMS[i])).map(i=> NUM[ITEMS[i].id]+'번');
