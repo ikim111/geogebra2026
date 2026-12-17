@@ -19,11 +19,14 @@
   .who{font-size:13px;opacity:.9;}
   .sbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #d9dfeb;}
   .sbar .w{max-width:880px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;}
-  .steps{display:flex;align-items:center;gap:0;flex:1 1 auto;}
-  .steps .st{width:30px;height:30px;border-radius:50%;border:2px solid #c5cae9;color:#8a93ad;background:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 auto;}
+  .steps{display:flex;align-items:flex-start;gap:0;flex:1 1 auto;}
+  .steps .sp{display:flex;flex-direction:column;align-items:center;flex:0 0 auto;width:40px;}
+  .steps .st{width:30px;height:30px;border-radius:50%;border:2px solid #c5cae9;color:#8a93ad;background:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;}
   .steps .st.done{background:#1565c0;border-color:#1565c0;color:#fff;}
   .steps .st.now{border-color:#1565c0;color:#1565c0;box-shadow:0 0 0 3px #e3eefb;}
-  .steps .ln{flex:1 1 8px;max-width:36px;height:2px;background:#c5cae9;}
+  .steps .sn{font-size:11.5px;color:#8a93ad;margin-top:2px;white-space:nowrap;}
+  .steps .sn.full{color:#1565c0;font-weight:700;}
+  .steps .ln{flex:1 1 6px;max-width:30px;height:2px;background:#c5cae9;margin-top:15px;}
   .steps .ln.done{background:#1565c0;}
   .sbar .ptl{font-weight:700;font-size:14.5px;color:#1565c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:12px;flex:0 1 auto;}
   .cntq{font-size:13px;color:#5b6680;text-align:center;}
@@ -152,7 +155,6 @@ function render(focusId){
   document.getElementById('sbar').style.display = '';
   // 12-17 선생님: 위에는 쪽 동그라미(①~⑥, 지난 쪽 채움·지금 쪽 테두리), 문항 수는 아래 [다음 쪽] 옆에
   document.getElementById('ptl').textContent = pg.title;
-  document.getElementById('steps').innerHTML = PAGES.map((p,k)=> (k ? '<i class="ln'+(k <= pos ? ' done' : '')+'"></i>' : '') + '<span class="st'+(k < pos ? ' done' : k === pos ? ' now' : '')+'" title="'+SV.esc(p.title)+'">'+(k+1)+'</span>').join('');
   let h = pg.title ? '<div class="part">'+SV.esc(pg.title)+'</div>' : '';
   pg.idx.forEach(i=>{
     const it = ITEMS[i];
@@ -184,6 +186,12 @@ function render(focusId){
   const paintCnt = ()=>{
     const all = qIdx().map(i=> ITEMS[i]), here = all.filter(it=> pg.idx.includes(ITEMS.indexOf(it)));
     document.getElementById('cntq').innerHTML = '이 쪽 <b>'+here.filter(isAns).length+'/'+here.length+'</b> · 전체 '+all.filter(isAns).length+'/'+all.length;
+
+    // 위 쪽 동그라미: 번호 + 그 쪽 답한 수/문항 수(다 하면 파랗게 채움, 지금 쪽은 테두리)
+    document.getElementById('steps').innerHTML = PAGES.map((p,k)=>{
+      const qs = qIdx().filter(i=> p.idx.includes(i)).map(i=> ITEMS[i]), n = qs.filter(isAns).length, full = qs.length && n === qs.length;
+      return (k ? '<i class="ln'+(k <= pos ? ' done' : '')+'"></i>' : '') + '<span class="sp" title="'+SV.esc(p.title)+'"><span class="st'+(full ? ' done' : '')+(k === pos ? ' now' : '')+'">'+(k+1)+'</span><span class="sn'+(full ? ' full' : '')+'">'+n+'/'+qs.length+'</span></span>';
+    }).join('');
   };
   const paintNext = ()=>{ paintCnt();
     const bad = pg.idx.filter(i=> ITEMS[i].k === 'text' && SV.visible(ITEMS[i], rec.a) && !textOk(ITEMS[i])).map(i=> NUM[ITEMS[i].id]+'번');
