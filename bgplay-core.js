@@ -16,5 +16,11 @@ window.BGP = (function(){
   function tx(ref, fn){ return ref.transaction(cur => { if(!cur) return cur; const nx = fn(JSON.parse(JSON.stringify(cur))); return nx === undefined ? undefined : nx; }); }
   function addLog(g, msg){ g.log = (g.log || []).concat([msg]).slice(-6); }
   function nextTurn(g){ g.turn = (g.turn + 1) % g.order.length; g.turns = (g.turns||0) + 1; }
-  return { GAMES, MAX_GROUP, esc, keyOf, base, register, tx, addLog, nextTurn };
+  // 조편성(12-18 선생님 요청): 자리 배치(__seat20)의 모둠이 기본, 선생님이 [조편성 수정]에서 바꾸면 rooms/{반}__bgplay/teams/{번호} = 모둠번호(0 = 빠짐)가 먼저.
+  const arr = v => Array.isArray(v) ? v : (v ? Object.values(v) : []);
+  function seatGroups(seat){ const out = {}; seat = seat || {};
+    arr(seat.teams).forEach(t=>{ if(!t) return; const g = seat.seats && seat.seats[t.m] && seat.seats[t.m].g; if(!g) return; [t.m].concat(arr(t.e)).forEach(n=>{ if(n!=null && n!=='') out[+n] = +g; }); });
+    return out; }
+  function assigned(no, teams, seatG){ if(teams && teams[no] != null) return +teams[no]; return (seatG && seatG[no]) || null; }
+  return { seatGroups, assigned, GAMES, MAX_GROUP, esc, keyOf, base, register, tx, addLog, nextTurn };
 })();

@@ -52,7 +52,10 @@
     }
   }
   BGP.register('row', {
-    title:'🃏 여섯은 안 돼', n:63, gate:59, min:2, max:6,
+    title:'🃏 여섯은 안 돼 (젝스님트 방식)', n:63, gate:59, min:2, max:6, wide:true, fb:'sixnimmt',
+    what:'1~100 숫자 카드를 네 줄에 놓다가, 한 줄의 여섯 번째 카드를 놓게 되면 그 줄을 벌점으로 가져가는 게임이에요. 보드게임 「젝스님트」와 비슷한 방식의 학교판이에요.',
+    info:'모둠 2~6명 · 디벗 1인 1대 · 한 판에 카드 10장',
+    q:['어떤 카드를 낼 때 가장 고민했나요?','벌점을 피한 나만의 방법은?'],
     rules:['🎲 보드게임 「젝스님트」와 비슷한 방식으로 만든 우리 학교판 게임이에요(규칙 일부를 바꿨어요).','모두 숫자 카드 10장을 받아요. 가운데에는 카드가 한 장씩 놓인 줄 4개가 있어요.',
            '모두 동시에 카드 한 장을 몰래 골라요. 다 고르면 한꺼번에 공개돼요.',
            '작은 카드부터 차례로, 끝 카드가 내 카드보다 작은 줄 중 가장 가까운 줄 끝에 붙여요.',
@@ -106,6 +109,7 @@
           const p = g.players[k], done = picks[k]!=null;
           const wait = g.phase==='play' && (s.stage==='choose' ? s.chooser===k : !done);
           return '<span class="seat'+(k===me?' me':'')+(wait?' on':'')+'">'+(wait?'<b class="wt">'+(s.stage==='choose'?'고르는 중':'생각 중')+'</b>':'')+'<span class="mini'+(done?' on':'')+'"></span><span>'+E(p.no)+'번 '+E(p.name)+'<br><small>벌점 <b class="pn'+(k===me&&penUp?' up':'')+'">'+sum(arr(s.pen[k]))+'</b></small></span></span>'; }).join('')+'</div>';
+      h += '</div><div class="rwR">';   // 디벗 가로: 판 왼쪽 · 손패 오른쪽(선생님 12-18)
       const LIM = s.stage==='choose' ? CH_SEC : PICK_SEC;
       if(g.phase==='play') h += '<div class="tm"><div class="tmb" id="tmb"></div><span id="tmt"></span></div>';
       if(s.stage === 'choose'){
@@ -117,7 +121,7 @@
           h += '<button class="cbtn" data-a="pick" data-c="'+c+'"'+(mine!=null?' disabled':'')+'>'+card(c,'big')+'</button>'; });
         h += '</div>';
       }
-      A.html(h);
+      A.html('<div class="rwL"><div>'+h+'</div></div>');
       clearInterval(TIMER);
       if(g.phase==='play' && s.at){
         const tick = ()=>{ const left = Math.max(0, Math.ceil(LIM - (Date.now()-s.at)/1000)); const b = document.getElementById('tmb'), tx = document.getElementById('tmt');
@@ -186,6 +190,7 @@
       .wt{position:absolute;top:-10px;right:6px;background:#f9a825;color:#fff;font-size:10px;border-radius:8px;padding:1px 6px}
       .tm{position:relative;height:22px;border-radius:11px;background:#eceff1;overflow:hidden;margin:6px 0}.tmb{position:absolute;left:0;top:0;bottom:0;background:#1565c0;transition:width 1s linear}.tmb.low{background:#e65100}
       .tm span{position:relative;display:block;text-align:center;font-size:13px;font-weight:bold;line-height:22px;color:#1a237e}
+      @media (min-width:1000px){.rwL{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}.rwR .hand{justify-content:flex-start}}
       @media (max-width:420px){.nc,.sl,.flip{width:36px;height:52px}.nc b{font-size:15px}.nc.big{width:46px;height:68px}}
       @media (min-width:760px){.rw{justify-content:center}.tk{position:static;min-height:90px}.tbl{padding:16px 18px 18px}.rows{gap:10px}.rw{gap:8px}.rw .lab{width:24px;font-size:16px}.nc,.sl,.flip{width:62px;height:90px;border-radius:10px}.nc b{font-size:28px}.nc i{font-size:11px}.nc.big{width:76px;height:110px}.nc.big b{font-size:32px}.nc.big i{font-size:13px}.seat{font-size:15px;padding:6px 12px}.mini{width:22px;height:30px}.tbar{font-size:17px}.say{font-size:17px}}`
   });

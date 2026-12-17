@@ -1,12 +1,15 @@
 /* 👑 학교판 카드 게임 4 (2026-12-15, 이름은 선생님 확정 전) — 달무티와 비슷한 방식의 학교판.
    원래 게임 구성 참고: 카드 80장 = 1이 1장, 2가 2장, … 12가 12장 + 광대(13) 2장. 수가 작을수록 센 카드. 카드를 모두 나눠 준다.
    우리 판 규칙: 3라운드, 라운드 등수로 점수(1등부터 n-1, …, 0점). 2라운드부터 카드 바꾸기는 원래 게임처럼
-   꼴찌→1등 가장 센 카드 2장, 1등→꼴찌 가장 약한 카드 2장, 끝에서 2등↔2등 1장씩(자동). 광대는 다른 카드와 함께 내면 그 수로 쓴다. */
+   꼴찌→1등 가장 센 카드 2장, 1등→꼴찌 가장 약한 카드 2장, 끝에서 2등↔2등 1장씩(자동). 깍두기는 다른 카드와 함께 내면 그 수로 쓴다. */
 (function(){
   const arr = v => Array.isArray(v) ? v : (v ? Object.values(v) : []);
   function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
   const ROUNDS = 3, J = 13;
   const RC = ['','#6a1b9a','#4527a0','#283593','#1565c0','#0277bd','#00838f','#00695c','#2e7d32','#558b2f','#9e9d24','#f9a825','#ef6c00','#c62828'];
+  // 계급 이름(선생님 요청 12-18: 숫자만 말고 역할도) — 학교판 새 이름. 1이 가장 높고 수가 클수록 낮다. 13 = 깍두기(어느 편에나 끼는 아이 = 다른 카드와 함께 내면 그 수)
+  const ROLE = ['','교장','교감','부장쌤','담임쌤','학생회장','반장','부반장','모둠장','도서부','방송부','학생','새내기','깍두기'];
+  const ROLE_IC = ['','👑','🎩','📋','📚','🏅','⭐','✏️','🧩','📖','🎙️','🎒','🐣','🃏'];
   function name(g,k){ return g.players[k].no+'번'; }
   function deal(g){
     const s = g.s, d = [];
@@ -49,17 +52,22 @@
   function check(sel, table){
     if(!sel.length) return '카드를 골라요';
     const nj = sel.filter(c=>c!==J); const r = nj.length ? nj[0] : J;
-    if(nj.some(c=>c!==r)) return '같은 수끼리만 낼 수 있어요(광대는 함께 낼 수 있어요)';
+    if(nj.some(c=>c!==r)) return '같은 수끼리만 낼 수 있어요(깍두기는 함께 낼 수 있어요)';
     if(table){ if(sel.length !== table.n) return table.n+'장을 내야 해요'; if(r >= table.r) return table.r+'보다 작은 수만 낼 수 있어요'; }
     return null;
   }
   const SEL = {}; const PREV = {};
   BGP.register('rank', {
-    title:'👑 작은 수가 왕 (달무티 방식)', n:68, gate:68, min:2, max:6,
+    title:'👑 작은 수가 왕 (달무티 방식)', n:68, gate:68, min:2, max:6, wide:true, fb:'rank',
+    what:'수가 작을수록 센 카드로, 손에 든 카드를 먼저 다 내는 사람이 이기는 카드 게임이에요. 1(교장)은 1장뿐, 12(새내기)는 12장 — 카드마다 개수가 달라서, 어떤 카드가 남았는지 세어 보면 유리해요.',
+    info:'모둠 2~6명 · 디벗 1인 1대 · 3라운드',
+    q:['어떤 카드를 언제 낼지 정할 때 무엇을 세어 보거나 따져 봤나요?','게임을 하면서 가장 재미있었던(또는 아쉬웠던) 순간은?'],
+    guideTitle:'🃏 카드 계급 (작을수록 높아요)',
+    guideHtml(){ return '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">'+ROLE.map((r,c)=> c ? '<div style="text-align:center;font-size:12px;color:#555"><span class="rk" style="--c:'+RC[c]+'"><i>'+(c===J?'🃏':c)+'</i><b>'+(c===J?'🃏':c)+'</b><small>'+ROLE_IC[c]+' '+r+'</small></span><br>'+(c===J?'2장':c+'장')+'</div>' : '').join('')+'</div><p class="hint" style="text-align:center">🃏 깍두기는 다른 카드와 함께 내면 그 수로 쓸 수 있어요.</p>'; },
     rules:['🎲 보드게임 「달무티」와 비슷한 방식으로 만든 우리 학교판 게임이에요(규칙 일부를 바꿨어요).',
-           '카드는 1이 1장, 2가 2장, … 12가 12장, 광대(🃏 13) 2장. 수가 작을수록 센 카드예요. 카드를 모두 나눠 가져요.',
+           '카드는 1이 1장, 2가 2장, … 12가 12장, 깍두기(🃏 13) 2장. 수가 작을수록 센 카드예요. 카드를 모두 나눠 가져요.',
            '먼저 내는 사람은 같은 수 카드를 몇 장이든 내요. 다음 사람은 같은 장수로, 더 작은 수를 내거나 넘겨요.',
-           '모두 넘기면 마지막에 낸 사람이 새로 시작해요. 광대는 다른 카드와 함께 내면 그 수로 쓸 수 있어요.',
+           '모두 넘기면 마지막에 낸 사람이 새로 시작해요. 깍두기는 다른 카드와 함께 내면 그 수로 쓸 수 있어요.',
            '카드를 먼저 다 낸 순서대로 등수! 1등부터 점수를 많이 받아요. 3라운드 점수 합이 가장 큰 사람이 승리.',
            '2라운드부터: 꼴찌는 가장 센 카드 2장을 1등에게 주고, 1등은 가장 약한 카드 2장을 돌려줘요(끝에서 2등↔2등은 1장, 자동).',
            '💡 카드 80장 중 1은 1장뿐, 12는 12장! 어떤 수가 남았을지 세어 보면 유리해요.'],
@@ -74,11 +82,12 @@
       const sel = []; Object.keys(selc).forEach(c=>{ for(let i=0;i<selc[c];i++) sel.push(+c); });
       const P = PREV[A.id||'x'] || {}; const tk = s.table ? s.table.r+'x'+s.table.n+s.table.k+(g.turns||0) : '';
       const fresh = s.table && P.tk !== tk; PREV[A.id||'x'] = { tk };
-      const card = (c, cls) => '<span class="rk'+(cls?' '+cls:'')+'" style="--c:'+RC[c]+'"><i>'+(c===J?'🃏':c)+'</i><b>'+(c===J?'🃏':c)+'</b><small>'+(c===J?'광대':'×'+c)+'</small></span>';
+      const card = (c, cls) => '<span class="rk'+(cls?' '+cls:'')+'" style="--c:'+RC[c]+'"><i>'+(c===J?'🃏':c)+'</i><b>'+(c===J?'🃏':c)+'</b><small>'+ROLE[c]+'</small></span>';
       let h = '<div class="tbl"><div class="tbar"><span>👑 '+s.round+' / '+ROUNDS+' 라운드</span><span>'+(s.table? s.table.n+'장 · '+s.table.r+'보다 작게' : '새로 시작')+'</span></div>';
       h += '<div class="pot">'+(s.table ? '<div class="set'+(fresh?' drop':'')+'">'+Array.from({length:s.table.n},(_,i)=> card(s.table.c ? s.table.c[i] : s.table.r)).join('')+'</div><small>'+E(name(g,s.table.k))+'이(가) 냄</small>' : '<span class="emp">'+E(name(g,cur))+'이(가) 아무 장수로 시작해요</span>')+'</div>';
       h += '<div class="ring">'+g.order.map((k,i)=>{ const p=g.players[k], n=arr(s.hands[k]).length, pl = arr(s.out).indexOf(k);
           return '<span class="seat'+(k===cur&&g.phase==='play'?' on':'')+(k===me?' me':'')+'">'+(pl>=0?'<b class="medal">'+(pl+1)+'등</b>':'')+'<span>'+E(p.no)+'번 '+E(p.name)+'<br><small>🂠 '+n+' · ⭐ '+(s.score[k]||0)+'</small></span></span>'; }).join('')+'</div></div>';
+      h += '<div class="rkR">';
       if(g.phase==='play'){
         if(arr(s.out).indexOf(me) >= 0) h += '<p class="say">🎉 '+(arr(s.out).indexOf(me)+1)+'등으로 다 냈어요! 친구들을 응원해요.</p>';
         else if(myTurn){
@@ -87,13 +96,15 @@
             + '<div class="acts"><button class="b main go" data-a="play"'+(err?' disabled':'')+'>내기'+(sel.length?' ('+sel.length+'장)':'')+'</button>'+(s.table?'<button class="b" data-a="pass">넘기기</button>':'')+'</div>'
             + (sel.length && err ? '<p class="hint">👉 '+err+'</p>' : '');
         } else h += '<p class="say">⏳ '+E(name(g,cur))+' 차례예요.</p>';
-        h += '<p class="hint" style="margin:2px 0">'+(myTurn?'카드를 누를 때마다 1장씩 더 골라요(끝까지 누르면 0장으로).':'')+'</p><div class="hand">'+Object.keys(have).map(Number).sort((a,b)=>a-b).map(c=>{ const n = selc[c]||0;
-          return '<button class="cbtn'+(n?' sel':'')+'" data-a="sel" data-c="'+c+'"'+(myTurn?'':' disabled')+'><span class="stk">'+(have[c]>1?'<span class="sh"></span>':'')+card(c,'big')+'<em>'+have[c]+'장</em>'+(n?'<u>'+n+'</u>':'')+'</span></button>'; }).join('')+'</div>';
+        // 손패: 같은 수 카드를 장수만큼 모두 보여 준다(선생님 요청 12-18). 묶음의 i번째 카드를 누르면 i장을 고른다.
+        h += '<p class="hint" style="margin:2px 0">'+(myTurn?'낼 만큼 카드를 눌러요 — 같은 수 3장 중 세 번째를 누르면 3장이 올라가요.':'')+'</p><div class="hand">'+Object.keys(have).map(Number).sort((a,b)=>a-b).map(c=>{ const n = selc[c]||0;
+          return '<span class="fan">'+Array.from({length:have[c]},(_,i)=>'<button class="cbtn'+(i<n?' sel':'')+'" data-a="sel" data-c="'+c+'" data-i="'+(i+1)+'"'+(myTurn?'':' disabled')+'>'+card(c,'big')+'</button>').join('')+'<em>'+ROLE[c]+' '+have[c]+'장</em></span>'; }).join('')+'</div>';
       }
-      A.html(h);
+      h += '</div>';
+      A.html('<div class="rkL">'+h+'</div>');
       A.on('sel', el=>{ const c = +el.dataset.c, cur = SEL[key] = selc; const nj = Object.keys(cur).filter(x=> cur[x] && +x!==J && +x!==c);
         if(c!==J && nj.length) nj.forEach(x=> delete cur[x]);   // 다른 수를 고르면 앞에 고른 수는 풀린다(광대는 함께)
-        cur[c] = ((cur[c]||0) + 1) % (have[c]+1);
+        const i = +el.dataset.i; cur[c] = (cur[c] === i) ? i-1 : i;
         // 다시 그리기(저장 없음): 같은 판으로 view를 한 번 더 부른다
         BGP.GAMES.rank.view(g, me, A); });
       A.on('play', ()=>{ const pick = sel.slice(); SEL[key] = {};
@@ -102,7 +113,7 @@
           if(check(pick, t.table)) return;
           const nj = pick.filter(c=>c!==J), r = nj.length ? nj[0] : J;
           t.hands[me] = hd; t.table = { r, n:pick.length, k:me, c:pick.slice().sort((a,b)=>a-b) }; t.pass = 0;
-          BGP.addLog(g2, name(g2,me)+' '+(r===J?'광대':r)+' '+pick.length+'장');
+          BGP.addLog(g2, name(g2,me)+' '+(r===J?'깍두기':r)+' '+pick.length+'장');
           if(!hd.length){ t.out = arr(t.out).concat([me]); BGP.addLog(g2, name(g2,me)+' '+t.out.length+'등!'); if(endRoundIfNeeded(g2)) return g2; }
           advance(g2); return g2; }); });
       A.on('pass', ()=>{ SEL[key] = {}; A.tx(g2=>{ const t = g2.s; if(g2.order[g2.turn]!==me || !t.table) return;
@@ -133,6 +144,9 @@
       .cbtn.sel{transform:translateY(-16px);z-index:2}.cbtn.sel .rk{box-shadow:0 0 0 3px #1565c0,0 4px 8px rgba(0,0,0,.4)}
       .cbtn:disabled{cursor:default;border:none!important;background:none!important;outline:none!important}
       .rk.big{width:52px;height:76px}.cbtn{margin:0 3px}.stk{position:relative;display:inline-block}.stk .sh{position:absolute;inset:0;transform:translate(4px,4px);border-radius:9px;background:#e0d6bd;border:2px solid #bbb}.stk .rk{position:relative}.stk em{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);font-style:normal;font-size:11px;color:#555;white-space:nowrap}.stk u{position:absolute;top:-8px;right:-8px;background:#1565c0;color:#fff;text-decoration:none;border-radius:50%;width:24px;height:24px;font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:center;border:2px solid #fff}.hand{gap:22px 6px}
+      .fan{position:relative;display:inline-flex;padding-bottom:18px;margin:0 6px}.fan .cbtn{margin:0}.fan .cbtn+.cbtn{margin-left:-42px}.fan em{position:absolute;left:0;right:0;bottom:0;text-align:center;font-style:normal;font-size:11px;color:#555;white-space:nowrap}
+      .rk small{white-space:nowrap;font-weight:bold;letter-spacing:-.3px}
+      @media (min-width:1000px){.rkL{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.rkL .tbl{position:sticky;top:90px}.rkL .hand{justify-content:flex-start}}
       @media (min-width:760px){.rk,.rk.big{width:66px;height:96px}.rk b{font-size:32px}}`
   });
 })();

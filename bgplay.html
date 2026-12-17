@@ -41,12 +41,20 @@
   .bgchip{display:inline-block;background:#8d6e63;color:#fff;border-radius:10px;padding:1px 9px;margin-right:8px;font-size:12.5px;vertical-align:middle;}
   .sticky-controls{display:flex;align-items:center;gap:12px;color:#e8eaed;font-size:13px;}
   .pv{text-align:center;font-size:12.5px;font-weight:bold;color:#0052a3;background:#e8f0fe;border-bottom:1px solid #b3d1ff;padding:8px;}
+  /* 2026-12-18 선생님 구성: 학생 탭 4개 [조편성 확인][보드게임 설명][게임 화면][소감] */
+  #pgBar{display:flex;gap:6px;max-width:980px;margin:12px auto 0;padding:0 12px;flex-wrap:wrap}
+  #pgBar button{flex:1;min-width:120px;min-height:46px;border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;font-weight:bold;font-size:15px;font-family:inherit;cursor:pointer}
+  #pgBar button.on{background:#1565c0;color:#fff}
+  body.wide .wrap,body.wide #pgBar{max-width:1240px}
+  .fbq label{display:block;font-weight:bold;margin:10px 0 4px;font-size:14.5px}.fbq textarea{width:100%;min-height:80px;border:1.5px solid #c5cae9;border-radius:10px;padding:8px 10px;font-size:15px;font-family:inherit}
+  .gnext{text-align:right;margin-top:6px}
 </style>
 <style id="gcss"></style>
 </head>
 <body>
 <div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 혼자서 두 사람 몫을 번갈아 해 볼 수 있고, 저장되지 않아요</div>
 <div id="stickyBar"><div id="unitTitleBar"><span class="bgchip">🎲 보드게임</span><span id="ttl">🎲 보드게임</span></div><div class="sticky-controls"><a href="student.html" title="과제 목록으로" style="flex:0 0 auto;font-size:16px;text-decoration:none;color:#e8eaed;background:#2a2e33;border:1px solid #444;border-radius:6px;padding:6px 10px;">🏠</a><span class="me" id="me"></span></div></div>
+<div id="pgBar"></div>
 <div class="wrap" id="view"><div class="cover">불러오는 중…</div></div>
 <script src="survey-core.js"></script>
 <script src="bgplay-core.js"></script>
@@ -70,6 +78,17 @@ if(PREVIEW) prof = { classNo:'5', number:'0', name:'미리보기' };
 const $v = document.getElementById('view');
 const card = (t,b)=> '<div class="card"><div class="band"></div><div class="in">'+(t?'<h2>'+t+'</h2>':'')+b+'</div></div>';
 function cover(m){ $v.innerHTML = '<div class="cover">'+m+'</div>'; }
+var PAGES = [['grp','👥 조편성 확인'],['guide','📖 보드게임 설명'],['game','🎮 게임 화면'],['fb','✍️ 소감']];
+let PAGE = null, PVREF = null, FBREC = null;
+let FOLLOWED = false, SEATG = {}, TEAMS = null, ROSTER = {};
+function setAuto(){ const a = BGP.assigned(+prof.number, TEAMS, SEATG); AUTO = a ? String(a) : (a === 0 ? '0' : null); }
+function followTeam(){
+  if(!AUTO || AUTO === '0' || !gRoot) return;
+  if(myGrp === AUTO) return;
+  if(!myGrp){ if(groups[AUTO] && groups[AUTO].phase && groups[AUTO].phase !== 'lobby') return; join(AUTO); return; }
+  const g = groups[myGrp]; if(!g || g.phase !== 'lobby') return;
+  gRoot.child(String(myGrp)).transaction(c=>{ if(!c || c.phase !== 'lobby' || !c.players) return c; delete c.players[ME]; return Object.keys(c.players).length ? c : null; }).then(()=> join(AUTO));
+}
 let AUTO = null, autoTried = false, ME = null, ctl = { st:'wait' }, groups = {}, myGrp = null, gRoot = null;
 
 /* 미리보기용 가짜 저장소: 혼자 두 사람(0번·99번) 몫을 번갈아 한다 */
@@ -87,6 +106,7 @@ function fakeRef(val){
   if(!G){ cover('없는 게임이에요.<br><br><a class="b main" href="student.html">목차로</a>'); return; }
   document.title = G.title; document.getElementById('ttl').textContent = G.title;
   document.getElementById('gcss').textContent = G.css || '';
+  if(G.wide) document.body.classList.add('wide');
   if(!prof || !prof.classNo || !prof.name){ cover('목차에서 반·번호·이름으로 들어온 뒤 다시 눌러 주세요.<br><br><a class="b main" href="student.html">목차로</a>'); return; }
   document.getElementById('me').textContent = prof.classNo+'반 '+prof.number+'번 '+prof.name;
   ME = BGP.keyOf(prof);
@@ -99,7 +119,7 @@ function fakeRef(val){
     g.s = G.init(g.order);
     myGrp = 1; groups = { 1: g };
     const ref = fakeRef(g);
-    ref.on('value', s=>{ groups[1] = s.val(); render(ref, true); });
+    PVREF = ref; ref.on('value', s=>{ groups[1] = s.val(); render(ref, true); });
     return;
   }
   try{
@@ -112,14 +132,17 @@ function fakeRef(val){
     // 2학년: 자리 배치(rooms/{반}__seat20)에 있는 내 모둠으로 자동으로 들어간다. 자리 배치가 없으면 직접 고른다.
     try{
       const seat = (await db.ref('rooms/'+cls+'__seat20').once('value')).val() || {};
-      const teams = Array.isArray(seat.teams) ? seat.teams : Object.values(seat.teams||{});
-      const no = +prof.number, t = teams.find(t=> t && (+t.m === no || (Array.isArray(t.e)?t.e:Object.values(t.e||{})).map(Number).includes(no)));
-      if(t && seat.seats && seat.seats[t.m] && seat.seats[t.m].g) AUTO = String(seat.seats[t.m].g);
+      SEATG = BGP.seatGroups(seat);
+      (Array.isArray(seat.roster) ? seat.roster : Object.values(seat.roster||{})).forEach(r=>{ if(r) ROSTER[+r.no] = r.name; });
     }catch(e){}
+    // 선생님 조편성(teams)이 바뀌면 기다리는 중인 모둠에서 새 모둠으로 옮겨 간다(게임 중인 판은 건드리지 않음)
+    db.ref(base+'/teams').on('value', s=>{ TEAMS = s.val() || null; setAuto(); if(FOLLOWED) followTeam(); render(); });
+    setAuto();
     gRoot.on('value', s=>{
       groups = s.val() || {};
       myGrp = null;
       Object.keys(groups).forEach(k=>{ if(groups[k] && groups[k].players && groups[k].players[ME]) myGrp = k; });
+      if(!FOLLOWED){ FOLLOWED = true; followTeam(); }
       render();
     });
   }catch(e){ cover('연결이 잘 안 돼요. 인터넷을 확인하고 새로고침해 주세요.'); }
@@ -127,14 +150,63 @@ function fakeRef(val){
 
 function rulesCard(open){ return '<details'+(open?' open':'')+' class="card"><summary style="padding:12px 16px;font-weight:bold;color:#1a237e;cursor:pointer;">📜 규칙 보기</summary><div class="in" style="padding-top:0"><ol>'+G.rules.map(x=>'<li>'+E(x)+'</li>').join('')+'</ol></div></details>'; }
 
+function pgBar(){
+  const b = document.getElementById('pgBar');
+  b.innerHTML = PAGES.map(([k,t])=>'<button data-p="'+k+'"'+(k===PAGE?' class="on"':'')+'>'+t+'</button>').join('');
+  b.querySelectorAll('button').forEach(x=> x.onclick = ()=>{ PAGE = x.dataset.p; window.scrollTo(0,0); render(PVREF, !!PVREF); });
+}
+function goBtn(p, t){ return '<div class="gnext"><button class="b main" onclick="PAGE=\''+p+'\';window.scrollTo(0,0);render(PVREF,!!PVREF)">'+t+' →</button></div>'; }
+function guidePage(){
+  let h = '';
+  if(G.what) h += card('🎲 어떤 게임?', '<p>'+E(G.what)+'</p>');
+  if(G.info) h += card('👥 인원 · 준비물', '<p>'+E(G.info)+'</p>');
+  h += card('📜 하는 방법', '<ol>'+G.rules.map(x=>'<li>'+E(x)+'</li>').join('')+'</ol>');
+  if(G.guideHtml) h += card(G.guideTitle||'🃏 카드', G.guideHtml());
+  $v.innerHTML = h + goBtn('game','🎮 게임 화면으로');
+}
+async function fbPage(){
+  const Q = G.q || ['게임을 하면서 가장 재미있었던 순간은?','이 게임에서 수학(수·확률)을 쓴 순간은?'];
+  const id = G.fb || GID;
+  if(FBREC === null && !PREVIEW){ try{ const db = await SV.db(); FBREC = (await db.ref('rooms/'+SV.sanitize(prof.classNo)+'__bgame/students/'+ME+'/'+id).once('value')).val() || {}; }catch(e){ FBREC = {}; } }
+  const rec = FBREC || {};
+  $v.innerHTML = card('✍️ 해 보고 나서 (소감)', '<div class="fbq">'+Q.map((q,i)=>'<label for="a'+(i+1)+'">'+(i+1)+'. '+E(q)+'</label><textarea id="a'+(i+1)+'" placeholder="2~3줄로 써 보세요">'+E(rec['a'+(i+1)]||'')+'</textarea>').join('')+'</div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="hint" id="fst">'+(rec.at?'✓ 저장됨':'')+'</span><button class="b ok" id="fsave">저장하기</button></div>');
+  document.getElementById('fsave').onclick = async ()=>{
+    const st = document.getElementById('fst'), a1 = document.getElementById('a1').value.trim(), a2 = document.getElementById('a2').value.trim();
+    if(!a1 && !a2){ st.textContent = '한 칸 이상 써 주세요'; return; }
+    if(PREVIEW){ st.textContent = '(미리보기라 저장 안 함)'; return; }
+    try{ const db = await SV.db(); await db.ref('rooms/'+SV.sanitize(prof.classNo)+'__bgame/students/'+ME+'/'+id).update({ a1, a2, no: prof.number, name: prof.name, at: Date.now() }); FBREC = { a1, a2, at: Date.now() }; st.textContent = '✓ 저장됨'; }
+    catch(e){ st.textContent = '저장이 안 됐어요. 다시 눌러 주세요'; }
+  };
+}
 function render(pvRef, pv){
-  if(!pv && ctl.st === 'end'){ cover('🏁 선생님이 게임을 끝냈어요.<br>소감을 쓰러 가 볼까요?<br><br><a class="b main" href="student.html">목차로</a>'); return; }
-  if(!pv && ctl.st !== 'run' && ctl.st !== 'pause' && !myGrp){ /* 시작 전에도 모둠은 미리 고를 수 있게 */ }
-  if(!myGrp && AUTO && !autoTried && !pv){ autoTried = true; join(AUTO); }
+  if(!PAGE) PAGE = (myGrp && groups[myGrp] && groups[myGrp].phase !== 'lobby') ? 'game' : 'grp';
+  pgBar();
+  if(PAGE === 'guide'){ guidePage(); return; }
+  if(PAGE === 'fb'){ fbPage(); return; }
+  if(PAGE === 'grp'){ grpPage(pvRef, pv); return; }
+  gamePage(pvRef, pv);
+}
+function teamLine(){
+  if(!AUTO || AUTO === '0') return '';
+  const nos = Object.keys(ROSTER).map(Number).filter(n=> String(BGP.assigned(n, TEAMS, SEATG)) === AUTO).sort((a,b)=>a-b);
+  if(!nos.length) return '';
+  return '<p class="hint">선생님 조편성 '+AUTO+'모둠: '+nos.map(n=> n+'번 '+E(ROSTER[n]||'')).join(', ')+'</p>';
+}
+function grpPage(pvRef, pv){
   if(!myGrp){ lobbyPick(); return; }
+  const ref = pv ? pvRef : gRoot.child(String(myGrp)), g = groups[myGrp];
+  if(!g){ lobbyPick(); return; }
+  if(g.phase === 'lobby'){ lobbyWait(ref, g); return; }
+  const ks = (g.order||Object.keys(g.players||{})).filter(k=> g.players[k]);
+  $v.innerHTML = card('👥 우리 모둠 — '+myGrp+'모둠', teamLine()+'<p>게임에 들어온 모둠원 '+ks.length+'명 (게임 순서대로)</p><ol>'+ks.map(k=>'<li>'+E(g.players[k].no)+'번 '+E(g.players[k].name)+(k===ME?' <b>(나)</b>':'')+'</li>').join('')+'</ol><p class="hint">모둠을 바꿔야 하면 선생님께 말해요. 선생님이 [조편성 수정]에서 바꿔 줘요.</p>') + goBtn('game','🎮 게임 화면으로');
+}
+function gamePage(pvRef, pv){
+  if(!pv && ctl.st === 'end'){ cover('🏁 선생님이 게임을 끝냈어요.<br>소감을 쓰러 가 볼까요?<br><br><button class="b main" onclick="PAGE=\'fb\';render()">✍️ 소감 쓰기</button>'); return; }
+  if(!pv && ctl.st !== 'run' && ctl.st !== 'pause' && !myGrp){ /* 시작 전에도 모둠은 미리 고를 수 있게 */ }
+  if(!myGrp || !groups[myGrp]){ $v.innerHTML = card('🎮 게임 화면', '<p>아직 모둠에 들어가지 않았어요.</p>')+goBtn('grp','👥 조편성 확인으로'); return; }
   const ref = pv ? pvRef : gRoot.child(String(myGrp));
   const g = groups[myGrp];
-  if(!g){ lobbyPick(); return; }
   if(g.phase === 'lobby'){ lobbyWait(ref, g); return; }
   // 게임 화면
   let top = '';
@@ -142,7 +214,7 @@ function render(pvRef, pv){
   if(g.phase === 'done') top += '<div class="win">🏆 '+E(g.players[g.winner].no)+'번 '+E(g.players[g.winner].name)+' 승리!</div>';
   $v.innerHTML = card(myGrp+'모둠', top+'<div id="game"></div>'+(g.log&&g.log.length?'<ul class="log">'+g.log.slice().reverse().map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'')
      + (g.phase==='done' ? '<button class="b main" id="again">🔁 이 모둠으로 다시 하기</button>' : ''))
-     + rulesCard(false);
+     + goBtn('fb','✍️ 소감 쓰러 가기');
   const box = document.getElementById('game');
   const playing = g.phase === 'play' && (pv || ctl.st === 'run');
   // 미리보기는 지금 차례인 사람이 '나'
@@ -158,7 +230,7 @@ function render(pvRef, pv){
 }
 
 function lobbyPick(){
-  let h = (AUTO ? '<p class="hint">자리 배치로 보면 나는 <b>'+AUTO+'모둠</b>이에요. 자동으로 못 들어갔으면 직접 눌러요.</p>' : '')+'<p class="hint">우리 모둠 번호를 눌러 들어가요. 같은 모둠 친구들이 다 들어오면 시작해요.</p><div class="grps">';
+  let h = (AUTO === '0' ? '<p class="hint">👉 선생님 조편성에서 이번 게임은 <b>빠짐</b>으로 되어 있어요. 들어가야 하면 선생님께 말해요.</p>' : AUTO ? '<p class="hint">선생님 조편성으로 나는 <b>'+AUTO+'모둠</b>이에요. 자동으로 못 들어갔으면 직접 눌러요.</p>' : '')+'<p class="hint">우리 모둠 번호를 눌러 들어가요. 같은 모둠 친구들이 다 들어오면 시작해요.</p><div class="grps">';
   for(let i=1;i<=BGP.MAX_GROUP;i++){
     const g = groups[i], n = g && g.players ? Object.keys(g.players).length : 0;
     const busy = g && g.phase && g.phase !== 'lobby';
@@ -166,7 +238,7 @@ function lobbyPick(){
   }
   h += '</div>';
   if(ctl.st !== 'run') h += '<p class="hint" style="margin-top:10px">⏳ 아직 선생님이 시작하지 않았어요. 모둠은 미리 골라 둘 수 있어요.</p>';
-  $v.innerHTML = card('👥 모둠 고르기', h) + rulesCard(true);
+  $v.innerHTML = card('👥 모둠 고르기', h);
   $v.querySelectorAll('[data-g]').forEach(b=> b.onclick = ()=> join(b.dataset.g));
 }
 
@@ -190,7 +262,7 @@ function lobbyWait(ref, g){
   if(!run) h += '<p class="hint">👉 선생님이 시작하면 [게임 시작]이 눌려요.</p>';
   else if(n < G.min) h += '<p class="hint">👉 '+G.min+'명 이상 모이면 시작할 수 있어요.</p>';
   h += '<p class="hint">순서는 번호가 작은 사람부터예요.</p>';
-  $v.innerHTML = card(myGrp+'모둠 — 친구 기다리는 중', h) + rulesCard(true);
+  $v.innerHTML = card(myGrp+'모둠 — 친구 기다리는 중', h);
   document.getElementById('go').onclick = ()=> BGP.tx(ref, g2=>{
     if(g2.phase !== 'lobby') return;
     g2.order = Object.keys(g2.players).sort((a,b)=> (+g2.players[a].no||0)-(+g2.players[b].no||0));

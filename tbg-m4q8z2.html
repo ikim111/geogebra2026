@@ -22,14 +22,24 @@
   select{font-size:15px;padding:6px 10px;border-radius:8px;}
   table{border-collapse:collapse;width:100%;font-size:14px;} th,td{border:1px solid #ddd;padding:7px 8px;text-align:left;vertical-align:top;} th{background:#f5f6fa;}
   td.n{width:60px;text-align:center;} .empty{color:#e65100;}
+  /* 12-18: [📖 보드게임 설명][💬 소감 모아 보기] 탭, embed=1이면 온라인 교사 화면 안 소감 칸으로(머리·탭 숨김) */
+  body.embed header,body.embed #tabs,body.embed .ptabs,body.embed #clsW{display:none}
+  .ptabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;border-top:1px solid #eee;padding-top:10px}
+  .ptabs button{flex:1;min-width:150px;min-height:46px;border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;font-weight:bold;font-size:15px;font-family:inherit;cursor:pointer}
+  .ptabs button.on{background:#1565c0;color:#fff}
+  .gd{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:12px;border-left:5px solid #8d6e63}.gd h2{font-size:16px;margin:0 0 8px;color:#1a237e}.gd ol{margin:0;padding-left:22px}
+  .vbox{position:relative;width:100%;max-width:640px;aspect-ratio:16/9;margin-top:10px}.vbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px}
+  .pics{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 14px}.pics img{max-width:100%;height:auto;border:1px solid #ddd;border-radius:6px}
 </style>
 </head>
 <body>
-<header><h1>🎲 보드게임 활동 — 소감 모아 보기</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
+<header><h1>🎲 보드게임 활동 — 교사 화면 (설명 · 소감)</h1><a id="pv" target="_blank" href="#">👀 학생 화면 미리보기</a><a href="mgmt-9x3k7f2p.html">교사 목차</a></header>
 <div class="wrap">
   <div class="box"><div class="tabs" id="tabs"></div>
-    반 <select id="cls"></select> <span id="sum" style="margin-left:10px;font-size:14px;color:#555;"></span></div>
-  <div class="box"><table><thead><tr><th class="n">번호</th><th>이름</th><th id="h1">1</th><th id="h2">2</th></tr></thead><tbody id="tb"><tr><td colspan="4">불러오는 중…</td></tr></tbody></table></div>
+    <span id="clsW">반 <select id="cls"></select></span> <span id="sum" style="margin-left:10px;font-size:14px;color:#555;"></span>
+    <div class="ptabs" id="ptabs"></div></div>
+  <div id="pGuide" style="display:none"></div>
+  <div class="box" id="pFb"><table><thead><tr><th class="n">번호</th><th>이름</th><th id="h1">1</th><th id="h2">2</th></tr></thead><tbody id="tb"><tr><td colspan="4">불러오는 중…</td></tr></tbody></table></div>
 </div>
 <script src="bg-data.js"></script>
 <script src="survey-core.js"></script>
@@ -45,7 +55,30 @@ for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.t
 $cls.value = cls; $cls.onchange = ()=>{ cls = $cls.value; load(); };
 function tabs(){
   document.getElementById('tabs').innerHTML = Object.keys(BG).filter(k=>!TAB_HIDE.includes(k)).map(k=>'<button class="tab'+(k===g?' on':'')+'" data-k="'+k+'">'+BG[k].icon+' '+esc(BG[k].name)+'</button>').join('');
-  document.querySelectorAll('.tab').forEach(b=> b.onclick = ()=>{ g = b.dataset.k; tabs(); load(); });
+  document.querySelectorAll('.tab').forEach(b=> b.onclick = ()=>{ g = b.dataset.k; tabs(); load(); showPage(); });
+}
+const EMBED = qs.get('embed') === '1';
+if(EMBED) document.body.classList.add('embed');
+let page = EMBED ? 'fb' : (qs.get('p') || 'guide');
+function ptabs(){
+  document.getElementById('ptabs').innerHTML = [['guide','📖 보드게임 설명 (학생 화면과 같음)'],['fb','💬 소감 모아 보기']].map(([k,t])=>'<button data-p="'+k+'"'+(k===page?' class="on"':'')+'>'+t+'</button>').join('');
+  document.querySelectorAll('#ptabs button').forEach(b=> b.onclick = ()=>{ page = b.dataset.p; ptabs(); showPage(); });
+}
+function showPage(){
+  document.getElementById('pGuide').style.display = page==='guide' ? '' : 'none';
+  document.getElementById('pFb').style.display = page==='fb' ? '' : 'none';
+  document.getElementById('sum').style.display = page==='fb' ? '' : 'none';
+  if(page==='guide') drawGuide();
+}
+function drawGuide(){
+  const G = BG[g], c = (t,b)=>'<div class="gd"><h2>'+t+'</h2>'+b+'</div>';
+  if(G.online){ document.getElementById('pGuide').innerHTML = c('🎮 온라인 게임', '<p>이 게임의 설명·조편성·게임 화면은 온라인 게임 교사 화면에 있어요.</p><a class="tab" style="display:inline-block;text-decoration:none" href="tbgp-x7k2m9.html?g='+G.online+'&classNo='+cls+'&p=guide">🎮 교사 화면으로</a>'); return; }
+  const vid = ((G.video||'').match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1];
+  let h = c('🎲 어떤 게임?','<p>'+esc(G.what)+'</p>') + c('👥 인원 · 시간 · 준비물','<p>'+esc(G.info)+'</p>')
+    + c('📜 하는 방법','<ol>'+G.how.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+(vid?'<div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/'+vid+'?rel=0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>':''));
+  if(G.pics) h += c('🧩 쌓는 무늬', G.pics.map(p=>'<p><b>'+esc(p.t)+'</b></p><div class="pics">'+p.src.map(u=>'<img src="'+esc(u)+'" alt="">').join('')+'</div>'+(p.note?'<p style="font-size:12px;color:#777">'+esc(p.note)+'</p>':'')).join(''));
+  if(G.math) h += c('🔢 게임 속 수학','<p>'+esc(G.math)+'</p>');
+  document.getElementById('pGuide').innerHTML = h;
 }
 let off = null;
 async function load(){
@@ -63,7 +96,7 @@ async function load(){
   };
   ref.on('value', cb); off = ()=> ref.off('value', cb);
 }
-tabs(); load();
+ptabs(); tabs(); load(); showPage();
 </script>
 <script src="tdash.js"></script>
 </body>
