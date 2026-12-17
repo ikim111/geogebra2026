@@ -9,33 +9,37 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
-  *{box-sizing:border-box;}
-  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;margin:0;color:#222;line-height:1.6;}
-  header{color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:640px;margin:0 auto;}
-  header h1{font-size:16px;margin:0;flex:1;}
+  /* 12-17 선생님: 미리보기(Claude 웹앱) 모양으로 — 연회색 바탕, 문항마다 카드, 척도 보기 가로 */
+  *{box-sizing:border-box;min-width:0;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#f3f5f9;margin:0;color:#16203a;line-height:1.6;}
+  .top{background:#1a237e;color:#fff;}
+  header{padding:18px 16px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:880px;margin:0 auto;}
+  header h1{font-size:19px;line-height:1.25;margin:0;flex:1 1 160px;font-weight:800;}
   header a{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;}
   .who{font-size:13px;opacity:.9;}
-  .wrap{max-width:640px;margin:0 auto;padding:0 12px 40px;}
-  .card{background:#fff;border-radius:14px;overflow:hidden;margin-bottom:12px;}
-  .card .band{height:6px;background:#1a237e;border-bottom:1px solid #e0e3f0;}
-  .card .in{padding:18px 18px 16px;}
-  .prog{font-size:12.5px;color:#666;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;}
-  .bar{height:6px;background:#e3e6ee;border-radius:3px;margin-bottom:14px;overflow:hidden;}
-  .bar i{display:block;height:100%;background:#1565c0;border-radius:3px;transition:width .2s;}
-  .note{font-size:13.5px;color:#555;border-left:3px solid #c5cae9;padding:2px 0 2px 10px;margin:0 0 12px;}
-  .qt{font-size:17px;font-weight:bold;margin:0 0 4px;}
-  .qb{padding:14px 0 18px;border-bottom:1px solid #e3e6ee;scroll-margin-top:20px;}
-  .qb:last-of-type{border-bottom:none;}
-  .qb.flash{animation:fl 1.6s;} @keyframes fl{0%,60%{background:#fff3e0;}100%{background:#fff;}}
-  .qh{font-size:13px;color:#666;margin-bottom:10px;}
-  .opt{display:block;width:100%;text-align:left;border:2px solid #cfd3dc;background:#fff;border-radius:10px;padding:11px 14px;margin:8px 0;min-height:46px;font-size:15px;font-family:inherit;color:#222;cursor:pointer;}
-  .opt.sel{border-color:#1565c0;background:#1565c0;color:#fff;}
-  textarea{width:100%;min-height:120px;border:2px solid #cfd3dc;border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;resize:vertical;}
-  textarea:focus{outline:none;border-color:#1565c0;}
+  .sbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #d9dfeb;}
+  .sbar .w{max-width:880px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;}
+  .sbar .ptl{font-weight:700;font-size:14px;color:#1565c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;}
+  .sbar .bar{flex:1 1 120px;height:10px;background:#e3eefb;border-radius:6px;overflow:hidden;}
+  .sbar .bar i{display:block;height:100%;background:#1565c0;transition:width .2s;}
+  .sbar .pn{font-size:13px;color:#5b6680;white-space:nowrap;}
+  .wrap{max-width:880px;margin:0 auto;padding:8px 14px 40px;}
+  .sc,.qb{background:#fff;border:1px solid #d9dfeb;border-radius:14px;padding:18px;margin:14px 0;}
+  .part{font-size:22px;font-weight:800;margin:22px 0 4px;color:#1565c0;}
+  .note{font-weight:600;font-size:15px;margin:18px 2px 4px;color:#16203a;}
+  .qb{scroll-margin-top:70px;}
+  .qt{font-weight:600;font-size:16.5px;margin:0 0 10px;} .qt b{color:#1565c0;margin-right:6px;}
+  .qh{font-size:14px;color:#5b6680;margin:-4px 0 8px;}
+  .opts{display:flex;flex-wrap:wrap;gap:8px;}
+  .opt{word-break:keep-all;flex:1 1 120px;display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:8px 10px;border:1px solid #d9dfeb;border-radius:10px;background:#fff;cursor:pointer;font-size:15px;line-height:1.3;font-family:inherit;color:#16203a;}
+  .opts.list .opt{flex:1 1 100%;justify-content:flex-start;text-align:left;}
+  .opt.sel{background:#1565c0;border-color:#1565c0;color:#fff;}
+  textarea{width:100%;min-height:110px;border:1px solid #d9dfeb;border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit;line-height:1.5;background:#f3f5f9;color:#16203a;resize:vertical;}
+  textarea:focus{outline:none;border-color:#1565c0;background:#fff;}
   .cnt{font-size:12.5px;text-align:right;margin-top:4px;color:#e65100;} .cnt.ok{color:#2e7d32;}
-  .chk{display:flex;align-items:center;gap:8px;font-size:14.5px;margin-top:8px;min-height:44px;cursor:pointer;}
+  .chk{display:flex;align-items:center;gap:8px;font-size:14.5px;margin-top:4px;min-height:44px;cursor:pointer;}
   .chk input{width:22px;height:22px;}
-  .nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;align-items:center;}
+  .nav{display:flex;justify-content:space-between;gap:10px;margin-top:18px;align-items:center;}
   .btn{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:10px 18px;min-height:46px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer;}
   .btn.main{background:#1565c0;color:#fff;}
   .btn.ok{background:#2e7d32;border-color:#2e7d32;color:#fff;}
@@ -48,12 +52,14 @@
   #modal .box{background:#fff;border-radius:14px;padding:18px;max-width:380px;width:100%;}
   .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
   .msg{font-size:15px;}
+  .qb.flash{animation:fl 1.6s;} @keyframes fl{0%,60%{background:#fff3e0;}100%{background:#fff;}}
 </style>
 </head>
 <body>
 <div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 답은 저장되지 않아요</div>
-<header><h1>📋 2학기 수학 수업 되돌아보기</h1><span class="who" id="who"></span><a href="student.html">목차</a></header>
-<div class="wrap"><div class="card"><div class="band"></div><div class="in" id="view"><div class="msg">불러오는 중…</div></div></div></div>
+<div class="top"><header><h1>📋 2학기 수학 수업 되돌아보기</h1><span class="who" id="who"></span><a href="student.html">목차</a></header></div>
+<div class="sbar" id="sbar" style="display:none;"><div class="w"><span class="ptl" id="ptl"></span><div class="bar"><i id="pbar"></i></div><span class="pn" id="pn"></span></div></div>
+<div class="wrap"><div id="view"><div class="sc msg">불러오는 중…</div></div></div>
 <div id="modal"><div class="box">
   <b style="font-size:16px;">제출할까요?</b>
   <p id="mInfo" style="font-size:14.5px;margin:10px 0;"></p>
@@ -74,7 +80,7 @@ const $view = document.getElementById('view');
 let SET = null, ITEMS = [], NUM = {}, PAGES = [], rec = { a:{}, none:{} }, ref = null, pos = -1;   // pos = 쪽 번호(부마다 한 쪽, 12-17), -1 = 안내문, PAGES.length = 마지막 확인
 const saveT = {};
 
-function fail(msg){ $view.innerHTML = '<div class="msg">'+msg+'</div><div class="nav"><a class="btn" href="student.html" style="text-decoration:none;">목차로</a></div>'; }
+function fail(msg){ $view.innerHTML = '<div class="sc"><div class="msg">'+msg+'</div><div class="nav"><a class="btn" href="student.html" style="text-decoration:none;">목차로</a></div></div>'; }
 
 (async function init(){
   if(PREVIEW) document.getElementById('pvBar').style.display = '';
@@ -132,29 +138,36 @@ function textOk(it){ const v = rec.a[it.id]; return !!(rec.none[it.id] || (v && 
 function render(focusId){
   if(pos < 0){
     window.scrollTo(0,0);
-    $view.innerHTML = '<div class="intro">'+SV.esc(SET.intro || '')+'</div><div class="nav"><span></span><button class="btn main" id="go">시작하기 ›</button></div>';
+    document.getElementById('sbar').style.display = 'none';
+    $view.innerHTML = '<div class="sc"><div class="qt">안내</div><div class="intro">'+SV.esc(SET.intro || '')+'</div><div class="nav"><span></span><button class="btn main" id="go">시작하기 ›</button></div></div>';
     document.getElementById('go').onclick = ()=>{ pos = 0; render(); };
     return;
   }
   if(pos >= PAGES.length){ window.scrollTo(0,0); return renderEnd(); }
   const pg = PAGES[pos];
-  let h = '<div class="prog"><span>'+SV.esc(pg.title)+'</span><span>'+(pos+1)+' / '+PAGES.length+' 쪽</span></div><div class="bar"><i style="width:'+Math.round((pos+1)/PAGES.length*100)+'%"></i></div>';
+  document.getElementById('sbar').style.display = '';
+  document.getElementById('ptl').textContent = pg.title; document.getElementById('pn').textContent = (pos+1)+' / '+PAGES.length+' 쪽';
+  document.getElementById('pbar').style.width = Math.round((pos+1)/PAGES.length*100)+'%';
+  let h = pg.title ? '<div class="part">'+SV.esc(pg.title)+'</div>' : '';
   pg.idx.forEach(i=>{
     const it = ITEMS[i];
     if(it.k === 'note'){ h += '<p class="note" data-note="'+i+'">'+SV.esc(it.t)+'</p>'; return; }
     if(!SV.isQ(it)) return;
-    h += '<div class="qb" id="qb_'+it.id+'" data-id="'+it.id+'"><p class="qt">'+NUM[it.id]+'. '+SV.esc(it.t)+'</p>';
+    h += '<div class="qb" id="qb_'+it.id+'" data-id="'+it.id+'"><p class="qt"><b>'+NUM[it.id]+'</b>'+SV.esc(it.t)+'</p>';
     if(it.k === 'many') h += '<div class="qh">여러 개 고를 수 있어요.</div>';
     if(it.k === 'one' || it.k === 'many'){
       const sel = it.k === 'one' ? [rec.a[it.id]] : SV.manyList(rec.a[it.id]);
+      const list = it.k === 'many' || (it.o||[]).some(o=> o.length > 14);
+      h += '<div class="opts'+(list?' list':'')+'">';
       (it.o||[]).forEach((o,j)=>{ h += '<button class="opt'+(sel.includes(j)?' sel':'')+'" data-i="'+j+'">'+SV.esc(o)+'</button>'; });
+      h += '</div>';
     } else {
       h += '<textarea class="ta" placeholder="'+SV.esc(it.ph || '자유롭게 써 주세요')+'">'+SV.esc(rec.a[it.id] || '')+'</textarea><div class="cnt"></div>';
       h += '<label class="chk"><input type="checkbox" class="none"'+(rec.none[it.id]?' checked':'')+'> 쓸 내용이 없어요</label>';
     }
     h += '</div>';
   });
-  h += '<div class="nav"><button class="btn" id="prev">‹ 이전</button><button class="btn main" id="next">'+(pos === PAGES.length-1 ? '다 했어요 ›' : '다음 쪽 ›')+'</button></div><div class="why" id="why"></div>';
+  h += '<div class="sc"><div class="nav" style="margin-top:0;"><button class="btn" id="prev">‹ 이전</button><button class="btn main" id="next">'+(pos === PAGES.length-1 ? '다 했어요 ›' : '다음 쪽 ›')+'</button></div><div class="why" id="why"></div></div>';
   $view.innerHTML = h;
   const nextBtn = document.getElementById('next'), why = document.getElementById('why');
   // 조건 문항(예: 41번에 따라 42·43번)은 같은 쪽 안에서 바로 보이고 사라진다
@@ -220,11 +233,12 @@ function missing(){
 }
 function renderEnd(){
   const L = qIdx(), miss = missing();
-  let h = '<p class="qt">마지막이에요!</p><p class="msg">'+L.length+'문항 가운데 '+(L.length - miss.length)+'문항에 답했어요.</p>';
+  document.getElementById('sbar').style.display = 'none';
+  let h = '<div class="sc"><p class="qt">마지막이에요!</p><p class="msg">'+L.length+'문항 가운데 '+(L.length - miss.length)+'문항에 답했어요.</p>';
   if(miss.length){
     h += '<p class="msg" style="color:#e65100;">건너뛴 문항이 있어요. 눌러서 다시 볼 수 있어요(건너뛰어도 제출할 수 있어요).</p><div class="skipped">' + miss.map(i=> '<button data-i="'+i+'">'+NUM[ITEMS[i].id]+'번</button>').join('') + '</div>';
   }
-  h += '<div class="nav"><button class="btn" id="prev">‹ 이전</button><button class="btn ok" id="sub">제출하기</button></div>';
+  h += '<div class="nav"><button class="btn" id="prev">‹ 이전</button><button class="btn ok" id="sub">제출하기</button></div></div>';
   $view.innerHTML = h;
   $view.querySelectorAll('.skipped button').forEach(b=> b.onclick = ()=>{ const i = +b.dataset.i; pos = pageOf(i); render(ITEMS[i].id); });
   document.getElementById('prev').onclick = ()=>{ pos = PAGES.length - 1; render(); };
@@ -248,7 +262,8 @@ document.getElementById('mYes').onclick = async ()=>{
   }catch(e){ b.disabled = false; alert('제출하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
 };
 function done(){
-  $view.innerHTML = '<p class="qt" style="color:#2e7d32;">✓ 제출했어요</p><p class="msg">솔직하게 답해 줘서 고마워요! 여러분의 답은 다음 수업을 더 좋게 만드는 데 쓸게요.</p><div class="nav"><span></span><a class="btn" href="student.html" style="text-decoration:none;">목차로</a></div>';
+  document.getElementById('sbar').style.display = 'none';
+  $view.innerHTML = '<div class="sc"><p class="qt" style="color:#2e7d32;">✓ 제출했어요</p><p class="msg">솔직하게 답해 줘서 고마워요! 여러분의 답은 다음 수업을 더 좋게 만드는 데 쓸게요.</p><div class="nav"><span></span><a class="btn" href="student.html" style="text-decoration:none;">목차로</a></div></div>';
 }
 </script>
 <script src="sdash.js"></script>
