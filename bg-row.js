@@ -5,7 +5,19 @@
   const PEN = c => (Math.round(Math.sqrt(c))**2 === c) ? 3 : (c % 5 === 0 ? 2 : 1);
   const sum = a => (a||[]).reduce((t,c)=> t + PEN(c), 0);
   const arr = v => Array.isArray(v) ? v : (v ? Object.values(v) : []);
-  const PREV = {};
+  const PREV = {}; let TIMER = null;
+  const PICK_SEC = 30, CH_SEC = 20;   // 시간제한(원래 게임엔 없음, 수업용으로 넣음): 카드 고르기 30초, 줄 고르기 20초
+  // 시간이 다 되면: 아직 안 고른 사람은 손의 카드 중 하나를 무작위로 내고, 줄 고르기는 벌점이 가장 적은 줄을 가져간다
+  function autoPlay(A){ A.tx(g2=>{ const t = g2.s; if(g2.phase!=='play' || !t.at || Date.now()-t.at < ((t.stage==='choose'?CH_SEC:PICK_SEC)-1)*1000) return;
+      if(t.stage==='choose'){ const rows = t.rows.map(arr); let bi = 0; rows.forEach((r,i)=>{ if(sum(r) < sum(rows[bi])) bi = i; });
+        const k = t.chooser, c = t.chooseCard; t.pen[k] = arr(t.pen[k]).concat(rows[bi]);
+        BGP.addLog(g2, name(g2,k)+' 시간 끝 → '+(bi+1)+'번 줄('+sum(rows[bi])+'점) 자동으로 가져감'); rows[bi] = [c]; t.rows = rows; t.queue = arr(t.queue); t.queue.shift(); resolve(g2); return g2; }
+      t.picks = t.picks || {}; let any = false;
+      g2.order.forEach(k=>{ if(t.picks[k]==null){ const hd = arr(t.hands[k]); if(!hd.length) return; const c = hd[Math.floor(Math.random()*hd.length)]; t.hands[k] = hd.filter(x=>x!==c); t.picks[k] = c; any = true; BGP.addLog(g2, name(g2,k)+' 시간 끝 → 카드 자동으로 냄'); } });
+      if(!any) return;
+      t.queue = g2.order.map(k=>[k, t.picks[k]]).sort((a,b)=> a[1]-b[1]);
+      t.last = { r:(t.round||0)+1, q:t.queue.map(q=>q.slice()) };
+      resolve(g2); return g2; }); }
   // 효과음(기본 꺼짐, 🔇 단추로 켬): 소리 파일 없이 짧은 음만 만든다
   const SND = { on: (()=>{ try{ return !!localStorage.getItem('bgSnd'); }catch(e){ return false; } })(), ctx:null,
     play(kind){ if(!this.on) return; try{ const C = this.ctx || (this.ctx = new (window.AudioContext||window.webkitAudioContext)());
@@ -23,7 +35,7 @@
       const rows = s.rows.map(arr);
       let best = -1;
       rows.forEach((r,i)=>{ const last = r[r.length-1]; if(last < c && (best < 0 || last > rows[best][rows[best].length-1])) best = i; });
-      if(best < 0){ s.stage = 'choose'; s.chooser = k; s.chooseCard = c; return; }
+      if(best < 0){ s.stage = 'choose'; s.chooser = k; s.chooseCard = c; s.at = Date.now(); return; }
       if(rows[best].length >= 5){
         s.pen[k] = arr(s.pen[k]).concat(rows[best]);
         BGP.addLog(g, name(g,k)+' '+c+' → '+(best+1)+'번 줄 여섯째! 다섯 장('+sum(rows[best])+'점) 가져감');
@@ -31,7 +43,7 @@
       } else { rows[best].push(c); }
       s.rows = rows; s.queue.shift();
     }
-    s.queue = null; s.stage = 'pick'; s.chooser = null; s.chooseCard = null; s.picks = {};
+    s.queue = null; s.stage = 'pick'; s.chooser = null; s.chooseCard = null; s.picks = {}; s.at = Date.now();
     s.round = (s.round||0) + 1;
     if(g.order.every(k=> arr(s.hands[k]).length === 0)){
       g.phase = 'done';
@@ -46,14 +58,14 @@
            '작은 카드부터 차례로, 끝 카드가 내 카드보다 작은 줄 중 가장 가까운 줄 끝에 붙여요.',
            '한 줄에는 다섯 장까지! 여섯째로 놓게 되면 그 줄 다섯 장을 가져가고(벌점) 내 카드가 새 줄이 돼요.',
            '내 카드가 모든 줄 끝보다 작으면 줄 하나를 골라 가져가고, 내 카드가 새 줄이 돼요.',
-           '벌점: 제곱수 3점, 5의 배수 2점, 나머지 1점. 10판 뒤 벌점이 가장 적은 사람이 이겨요.',
+           '벌점: 제곱수 3점, 5의 배수 2점, 나머지 1점(25·100처럼 둘 다면 제곱수 3점). 손의 카드 10장을 다 내면 끝! 벌점이 가장 적은 사람이 이겨요.',
            '💡 어떤 카드를 내야 안전할까? 다른 사람이 낼 수를 생각해 보세요.'],
     init(order){
       const deck = shuffle(Array.from({length:100}, (_,i)=> i+1));
       const hands = {}, pen = {};
       order.forEach(k=>{ hands[k] = deck.splice(0,10).sort((a,b)=>a-b); pen[k] = []; });
       const rows = [0,1,2,3].map(()=> [deck.pop()]);
-      return { hands, pen, rows, picks:{}, queue:null, stage:'pick', round:0 };
+      return { hands, pen, rows, picks:{}, queue:null, stage:'pick', round:0, at:Date.now() };
     },
     summary(g, k){ return ' 벌점 '+sum(arr(((g.s||{}).pen||{})[k])); },
     previewMe(g){ const s = g.s||{}; if(s.stage==='choose') return s.chooser; return g.order.find(k=> (s.picks||{})[k]==null) || g.order[0]; },
@@ -72,7 +84,7 @@
       if(P.rows && (Object.keys(newC).length || freshReveal)) SND.play(Object.keys(taken).length ? 'bad' : 'card');
       PREV[A.id||'x'] = { rows: rowsNow, lastKey, myPen };
       const card = (c, cls, st) => '<span class="nc t'+PEN(c)+(cls?' '+cls:'')+'"'+(st?' style="'+st+'"':'')+'><i>'+'●'.repeat(PEN(c))+'</i><b>'+c+'</b><i class="bt">'+'●'.repeat(PEN(c))+'</i></span>';
-      let h = '<div class="tbl"><div class="tbar"><span>🃏 '+Math.min((s.round||0)+(g.phase==='done'?0:1),10)+' / 10판</span>'
+      let h = '<div class="tbl"><div class="tbar"><span>🃏 카드 내기 '+Math.min((s.round||0)+(g.phase==='done'?0:1),10)+' / 10</span>'
         + '<button class="snd" data-a="snd">'+(SND.on?'🔊':'🔇')+'</button></div>';
       if(s.last && s.last.q){
         h += '<div class="rev'+(freshReveal?' go':'')+'"><span class="rl">공개!</span>'+s.last.q.map((q,i)=>
@@ -92,17 +104,29 @@
       });
       h += '</div></div><div class="seats">'+g.order.map(k=>{
           const p = g.players[k], done = picks[k]!=null;
-          return '<span class="seat'+(k===me?' me':'')+'"><span class="mini'+(done?' on':'')+'"></span><span>'+E(p.no)+'번 '+E(p.name)+'<br><small>벌점 <b class="pn'+(k===me&&penUp?' up':'')+'">'+sum(arr(s.pen[k]))+'</b></small></span></span>'; }).join('')+'</div>';
+          const wait = g.phase==='play' && (s.stage==='choose' ? s.chooser===k : !done);
+          return '<span class="seat'+(k===me?' me':'')+(wait?' on':'')+'">'+(wait?'<b class="wt">'+(s.stage==='choose'?'고르는 중':'생각 중')+'</b>':'')+'<span class="mini'+(done?' on':'')+'"></span><span>'+E(p.no)+'번 '+E(p.name)+'<br><small>벌점 <b class="pn'+(k===me&&penUp?' up':'')+'">'+sum(arr(s.pen[k]))+'</b></small></span></span>'; }).join('')+'</div>';
+      const LIM = s.stage==='choose' ? CH_SEC : PICK_SEC;
+      if(g.phase==='play') h += '<div class="tm"><div class="tmb" id="tmb"></div><span id="tmt"></span></div>';
       if(s.stage === 'choose'){
         h += '<p class="say">'+(s.chooser===me ? '🙋 내 카드 <b>'+s.chooseCard+'</b>이(가) 모든 줄 끝보다 작아요. 가져갈 줄을 골라 주세요.' : '⏳ '+E(g.players[s.chooser].no)+'번이 가져갈 줄을 고르는 중이에요.')+'</p>';
       } else if(g.phase === 'play'){
         const mine = picks[me], hand = arr(s.hands[me]), n = hand.length;
         h += '<p class="say">'+(mine!=null ? '✔ <b>'+mine+'</b>을(를) 냈어요. 친구들을 기다려요.' : '👇 낼 카드를 하나 눌러요.')+'</p><div class="hand">';
-        hand.forEach((c,i)=>{ const rot = n>1 ? (i-(n-1)/2)*3 : 0;
-          h += '<button class="cbtn" data-a="pick" data-c="'+c+'" style="--r:'+rot+'deg"'+(mine!=null?' disabled':'')+'>'+card(c,'big')+'</button>'; });
+        hand.forEach((c,i)=>{
+          h += '<button class="cbtn" data-a="pick" data-c="'+c+'"'+(mine!=null?' disabled':'')+'>'+card(c,'big')+'</button>'; });
         h += '</div>';
       }
       A.html(h);
+      clearInterval(TIMER);
+      if(g.phase==='play' && s.at){
+        const tick = ()=>{ const left = Math.max(0, Math.ceil(LIM - (Date.now()-s.at)/1000)); const b = document.getElementById('tmb'), tx = document.getElementById('tmt');
+          if(!b){ clearInterval(TIMER); return; }
+          b.style.width = (left/LIM*100)+'%'; b.classList.toggle('low', left<=10);
+          tx.textContent = '⏱ '+left+'초'+(s.stage==='choose'?' — 줄 고르기':' — 카드 고르기')+(left===0?' · 시간 끝! 자동으로 정해요':'');
+          if(left===0){ clearInterval(TIMER); autoPlay(A); } };
+        tick(); TIMER = setInterval(tick, 1000);
+      }
       A.on('snd', ()=>{ SND.on = !SND.on; try{ localStorage.setItem('bgSnd', SND.on?'1':''); }catch(e){} A.html && A.rerender && A.rerender(); const b=document.querySelector('.snd'); if(b) b.textContent = SND.on?'🔊':'🔇'; if(SND.on) SND.play('card'); });
       A.on('pick', el=> A.tx(g2=>{ const t = g2.s; if(t.stage!=='pick' || (t.picks||{})[me]!=null) return;
         const c = +el.dataset.c, hand = arr(t.hands[me]); if(hand.indexOf(c) < 0) return;
@@ -152,12 +176,17 @@
       .mini{width:16px;height:22px;border-radius:3px;border:2px dashed #b0b7d6}.mini.on{border:2px solid #fff;background:repeating-linear-gradient(45deg,#1a237e 0 3px,#283593 3px 6px);box-shadow:0 1px 2px rgba(0,0,0,.4);animation:drop .35s both}
       .pn.up{color:#c62828;animation:pop2 .8s}@keyframes pop2{40%{transform:scale(1.8)}}
       .say{margin:6px 0;font-size:15px}
-      .hand{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 0;padding:6px 6px 4px}
-      .cbtn{border:none;background:none;padding:0;margin:0 -6px;cursor:pointer;transform:rotate(var(--r));transition:transform .15s}
-      .cbtn:not(:disabled):hover,.cbtn:not(:disabled):active{transform:translateY(-12px) rotate(0) scale(1.08);z-index:2}
-      .cbtn:disabled{opacity:.45;cursor:default}
+      .hand{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 5px;padding:10px 4px 4px}
+      .cbtn{border:none;background:none;padding:0;margin:0;cursor:pointer;transition:transform .15s}
+      .cbtn:not(:disabled):hover,.cbtn:not(:disabled):active{transform:translateY(-10px);z-index:2}
+      .cbtn:disabled{opacity:.45;cursor:default;border:none!important;background:none!important;outline:none!important}
       .nc.big{width:50px;height:74px;border-radius:9px}.nc.big b{font-size:22px}.nc.big i{font-size:9px}
       .b.red{border-color:#c62828;color:#c62828;min-height:44px}
-      @media (max-width:420px){.nc,.sl,.flip{width:36px;height:52px}.nc b{font-size:15px}.nc.big{width:46px;height:68px}}`
+      .seat{position:relative}.seat.on{border-color:#f9a825;box-shadow:0 0 0 3px #ffe082;animation:glow 1.1s infinite alternate}@keyframes glow{to{box-shadow:0 0 0 3px #ffe082,0 0 12px 2px #ffca28}}
+      .wt{position:absolute;top:-10px;right:6px;background:#f9a825;color:#fff;font-size:10px;border-radius:8px;padding:1px 6px}
+      .tm{position:relative;height:22px;border-radius:11px;background:#eceff1;overflow:hidden;margin:6px 0}.tmb{position:absolute;left:0;top:0;bottom:0;background:#1565c0;transition:width 1s linear}.tmb.low{background:#e65100}
+      .tm span{position:relative;display:block;text-align:center;font-size:13px;font-weight:bold;line-height:22px;color:#1a237e}
+      @media (max-width:420px){.nc,.sl,.flip{width:36px;height:52px}.nc b{font-size:15px}.nc.big{width:46px;height:68px}}
+      @media (min-width:760px){.rw{justify-content:center}.tk{position:static;min-height:90px}.tbl{padding:16px 18px 18px}.rows{gap:10px}.rw{gap:8px}.rw .lab{width:24px;font-size:16px}.nc,.sl,.flip{width:62px;height:90px;border-radius:10px}.nc b{font-size:28px}.nc i{font-size:11px}.nc.big{width:76px;height:110px}.nc.big b{font-size:32px}.nc.big i{font-size:13px}.seat{font-size:15px;padding:6px 12px}.mini{width:22px;height:30px}.tbar{font-size:17px}.say{font-size:17px}}`
   });
 })();
