@@ -62,6 +62,7 @@
 <script>
 const qs = new URLSearchParams(location.search);
 const PREVIEW = qs.get('preview') === '1';
+const TEST = qs.get('test') === '1';   // 🧪 12-17 실제 저장 시험용: 잠금을 건너뛰고 기록에 test:true를 남김(교사 화면 결과·엑셀에서 빠짐)
 let prof = null;
 try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
 if(qs.get('classNo')) prof = { classNo: qs.get('classNo'), number: qs.get('number')||'', name: qs.get('name')||'' };
@@ -80,7 +81,7 @@ function fail(msg){ $view.innerHTML = '<div class="msg">'+msg+'</div><div class=
   try{
     const db = await SV.db();
     const cls = SV.sanitize(prof.classNo);
-    if(!PREVIEW){
+    if(!PREVIEW && !TEST){
       const open = (await db.ref('rooms/'+cls+'__access/units/60').once('value')).val();
       if(open !== true){ fail('🔒 아직 열리지 않은 설문이에요. 선생님이 열어 주시면 다시 들어와 주세요.'); return; }
     }
@@ -92,7 +93,7 @@ function fail(msg){ $view.innerHTML = '<div class="msg">'+msg+'</div><div class=
       const r = (await ref.once('value')).val();
       if(r){ rec = r; rec.a = rec.a || {}; rec.none = rec.none || {}; }
       if(rec.submitted){ done(); return; }
-      if(!rec.st){ rec.st = Date.now(); ref.update({ st: rec.st, no: prof.number, name: prof.name, ver: s.edAt || SET.ver || 'v11' }).catch(()=>{}); }
+      if(!rec.st){ rec.st = Date.now(); ref.update({ st: rec.st, no: prof.number, name: prof.name, ver: s.edAt || SET.ver || 'v11', test: TEST || null }).catch(()=>{}); }
     }
   }catch(e){
     if(!PREVIEW){ fail('연결이 잘 안 돼요. 인터넷을 확인하고 새로고침해 주세요.'); return; }

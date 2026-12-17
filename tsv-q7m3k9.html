@@ -123,7 +123,8 @@
 <script src="survey-core.js"></script>
 <script>
 const P = new URLSearchParams(location.search);
-let G = P.get('g') || (P.get('cls') ? SV.groupOf(P.get('cls')) : 'b');
+const _c = P.get('cls') || P.get('classNo');   // 12-17 교사 목차는 classNo로 넘김 → 그 반 묶음으로 열기
+let G = P.get('g') || (_c ? SV.groupOf(_c) : 'b');
 let DB = null, SETRAW = {}, SET = null, ITEMS = [], NUM = {}, RECS = {}, EXP = {}, CLS = 'all', listeners = [];
 const $ = id => document.getElementById(id);
 const esc = SV.esc;
@@ -170,7 +171,7 @@ $('offBtn').onclick = ()=>{
 /* ---------- 결과 ---------- */
 function allRecs(){
   const out = [];
-  SV.GROUPS[G].cls.forEach(c=>{ if(CLS !== 'all' && +CLS !== c) return; Object.entries(RECS[c]||{}).forEach(([k,r])=>{ if(r && typeof r === 'object') out.push({ c, k, r, no: +(r.no || k.split('_')[0]) || 0, name: r.name || k.split('_').slice(1).join('_') }); }); });
+  SV.GROUPS[G].cls.forEach(c=>{ if(CLS !== 'all' && +CLS !== c) return; Object.entries(RECS[c]||{}).forEach(([k,r])=>{ if(r && typeof r === 'object' && !r.test) out.push({ c, k, r, no: +(r.no || k.split('_')[0]) || 0, name: r.name || k.split('_').slice(1).join('_') }); }); });
   return out.sort((a,b)=> a.c - b.c || a.no - b.no);
 }
 function paintResults(){
@@ -180,7 +181,8 @@ function paintResults(){
   $('clsBtns').querySelectorAll('button').forEach(b=> b.onclick = ()=>{ CLS = b.dataset.c; paintResults(); });
   const R = allRecs();
   // 현황
-  $('status').innerHTML = '<table><tr><th>반</th><th>제출</th><th>답하는 중</th><th>답하는 중인 번호</th></tr>' + cls.filter(c=> CLS==='all' || +CLS===c).map(c=>{
+  const nTest = cls.reduce((s,c)=> s + Object.values(RECS[c]||{}).filter(r=> r && r.test).length, 0);
+  $('status').innerHTML = (nTest ? '<div class="muted">🧪 시험 기록 '+nTest+'개는 결과·엑셀에서 뺐어요.</div>' : '') + '<table><tr><th>반</th><th>제출</th><th>답하는 중</th><th>답하는 중인 번호</th></tr>' + cls.filter(c=> CLS==='all' || +CLS===c).map(c=>{
     const rs = R.filter(x=> x.c === c), sub = rs.filter(x=> x.r.submitted), doing = rs.filter(x=> !x.r.submitted);
     return `<tr><td>${c}반</td><td class="good">${sub.length}명</td><td>${doing.length}명</td><td>${doing.map(x=> x.no+'번').join(', ')}</td></tr>`;
   }).join('') + '</table>';
@@ -243,7 +245,7 @@ $('csvBtn').onclick = ()=>{
 
 /* ---------- 문항 고치기 ---------- */
 let ED = null, edDirty = false;
-const respCount = () => SV.GROUPS[G].cls.reduce((s,c)=> s + Object.keys(RECS[c]||{}).length, 0);
+const respCount = () => SV.GROUPS[G].cls.reduce((s,c)=> s + Object.values(RECS[c]||{}).filter(r=> r && !r.test).length, 0);
 const typoOnly = () => respCount() > 0;
 function paintEdMode(){
   $('edGrp').textContent = SV.GROUPS[G].name + ' ' + SV.GROUPS[G].cls[0] + '~' + SV.GROUPS[G].cls[3] + '반';
