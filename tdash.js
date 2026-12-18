@@ -13,13 +13,7 @@
   .td-mgmt button:disabled{opacity:.45;cursor:default;}
   .td-mgmt #clearBtn, .td-mgmt #deleteSelectedBtn{color:#c62828!important;border-color:#f3c0c0!important;}
   .td-top button.td-plain{background:#fff!important;color:#333!important;border:1px solid #d5d8e0!important;border-radius:8px!important;height:38px;padding:0 14px!important;font-size:13.5px!important;}
-  .td-top .unitListLink{height:38px;box-sizing:border-box;background:#fff!important;border:1px solid #d5d8e0!important;}
-  /* 12-18 선생님 UI 기준 1: 꼭 누를 버튼만 채움 — 공지 보내기는 글을 쓰면 채움, 선택 삭제·반 초기화는 [⋯ 더 보기]에 접음 */
-  #announceBtn.td-soft{background:#fff!important;color:#1565c0!important;border:2px solid #1565c0!important;}
-  .td-more{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;} .td-more.closed{display:none;}
-  .td-mgmt .td-morebtn{color:#1565c0!important;border-color:#c5cae9!important;}
-  .td-mgmt{gap:8px;}
-  @media (pointer:coarse){ .td-top button.td-plain, .td-top .unitListLink, #announceBtn, #announceClearBtn{min-height:48px;} }
+  .td-top .unitListLink{height:38px;box-sizing:border-box;}
   .td-card{margin-top:10px;border:1px solid #e0e3f0;border-radius:12px;padding:10px;background:#fff;}
   .td-row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;}
   .td-state{flex:1;min-width:280px;border:1px solid #d5d8e0;border-left:6px solid #bbb;border-radius:10px;padding:8px 14px;display:flex;flex-direction:column;justify-content:center;gap:2px;}
@@ -27,7 +21,7 @@
   .td-state.open{border-left-color:#66bb6a;} .td-state.open .big{color:#1b5e20;}
   .td-state.closed{border-left-color:#e57373;} .td-state.closed .big{color:#b71c1c;}
   .td-btns{display:flex;gap:6px;align-items:stretch;}
-  .td-btns button{padding:0 16px!important;font-size:14px!important;font-weight:bold;border-radius:8px!important;border-width:2px!important;border-style:solid!important;min-height:48px;}
+  .td-btns button{padding:0 16px!important;font-size:14px!important;font-weight:bold;border-radius:8px!important;border-width:2px!important;border-style:solid!important;min-height:44px;}
   .td-btns #classStartBtn{background:#fff!important;color:#2e7d32!important;border-color:#66bb6a!important;}
   .td-btns #classEndBtn{background:#fff!important;color:#c62828!important;border-color:#e57373!important;}
   .td-btns #classStartBtn.active{background:#2e7d32!important;color:#fff!important;border-color:#2e7d32!important;}
@@ -131,16 +125,6 @@
     if(ids.length){
       const g = document.createElement('span'); g.className = 'td-mgmt'; g.innerHTML = '<span class="td-lab">관리</span>';
       topRow.appendChild(g); ids.forEach(id=> g.appendChild($(id)));
-      const adv = ['deleteSelectedBtn','clearBtn'].filter(id=> $(id) && $(id).parentElement === g);
-      if(adv.length){
-        const more = document.createElement('span'); more.className = 'td-more closed'; adv.forEach(id=> more.appendChild($(id)));
-        const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'td-morebtn'; mb.textContent = '⋯ 더 보기'; mb.setAttribute('aria-expanded','false');
-        const setOpen = o=>{ more.classList.toggle('closed', !o); mb.textContent = o ? '접기 ▴' : '⋯ 더 보기'; mb.setAttribute('aria-expanded', String(o)); };
-        mb.onclick = ()=> setOpen(more.classList.contains('closed'));
-        g.appendChild(mb); g.appendChild(more);
-        /* 학생을 골라 '선택 삭제'가 눌릴 수 있게 되면 저절로 펼침 */
-        const ds = $('deleteSelectedBtn'); if(ds) new MutationObserver(()=>{ if(!ds.disabled) setOpen(true); }).observe(ds, { attributes:true, attributeFilter:['disabled'] });
-      }
       topRow.style.flexWrap = 'wrap';
     }
     const tools = topRow.querySelector('.tools');
@@ -149,7 +133,6 @@
   // 공지는 맨 위(반·관리 줄 바로 아래)
   const annRow = $('announceInput') && $('announceInput').parentElement;
   if(annRow && topRow){ topRow.after(annRow); annRow.style.marginTop = '10px'; }
-  { const ai = $('announceInput'), ab = $('announceBtn'); if(ai && ab){ const p = ()=> ab.classList.toggle('td-soft', !ai.value.trim()); ai.addEventListener('input', p); ab.addEventListener('click', ()=> setTimeout(p, 400)); p(); } }
   if(custom){ const oc = document.querySelector('.op-card'); if(oc && annRow) annRow.after(oc); }
   if(custom || !start || !end) return;
 
