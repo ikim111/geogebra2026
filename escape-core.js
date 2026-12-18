@@ -321,7 +321,7 @@ function askStale(){ if(askedStale||P) return; askedStale=true;
   document.body.appendChild(ov);
   $('stNew').onclick=()=>{ saveOff=true; try{ localStorage.removeItem(KEY); localStorage.removeItem(DONE_KEY); }catch(_){} location.reload(); };
   $('stKeep').onclick=()=>ov.remove(); }
-if(PV) (function(){ const b=document.createElement('div'); b.textContent='👀 교사 미리보기 — 진행과 기록은 저장되지 않아요'; b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#e8f0fe;color:#0052a3;font:bold 13px sans-serif;text-align:center;padding:6px;border-top:1px solid #b3d1ff;pointer-events:none'; (document.body||document.documentElement).appendChild(b); })();
+if(PV) (function(){ const b=document.createElement('div'); b.textContent='👀 교사 미리보기 — 진행과 기록은 저장되지 않아요'; b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;background:#e8f0fe;color:#0052a3;font:bold 13px sans-serif;text-align:center;padding:4px;border-bottom:1px solid #b3d1ff;opacity:.92;pointer-events:none'; (document.body||document.documentElement).appendChild(b); })();
 function toast(t){ const d=document.createElement('div'); d.className='escToast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(), 9000); }
 (function(){ const st=document.createElement('style'); st.textContent=`
 #recBox{margin:16px 0 0;background:#fffaf0;border:2px solid #c9a55a;border-radius:12px;padding:12px 14px;color:#3b2a12;text-align:left;font-family:inherit}
