@@ -10,7 +10,13 @@
   async function saveEntries(entries, why, cls, who){
     entries = (entries || []).filter(e=> e && e.p && e.v != null);
     if(!entries.length) return 0;
-    await ref().push({ ts: Date.now(), why: String(why||''), cls: String(cls||''), who: (who||[]).slice(0, 60), page: location.pathname.split('/').pop(), entries });
+    const pr = await ref().push({ ts: Date.now(), why: String(why||''), cls: String(cls||''), who: (who||[]).slice(0, 60), page: location.pathname.split('/').pop(), entries });
+    /* 2026-12-18 선생님 UI 기준: 지운 뒤 몇 초간 [되돌리기] (확인창은 그대로 두고 더함) — 지우기가 끝날 즈음 띄운다 */
+    if(window.UIM && pr && pr.key){ const item = { id: pr.key, entries };
+      setTimeout(()=> window.UIM.toast('🗑 ' + (who && who.length ? who.length + '명 기록을 ' : '') + '지웠어요 (휴지통에 보관)', '↶ 되돌리기', async ()=>{
+        const r = await window.trashRestore(item, false);
+        return { msg: r.busy.length ? '되돌렸어요 ' + r.put + '칸 · 그사이 새로 생긴 ' + r.busy.length + '칸은 그대로 뒀어요' : '되돌렸어요 ✓' };
+      }, 6000), 800); }
     return entries.length;
   }
   window.trashSaveEntries = saveEntries;

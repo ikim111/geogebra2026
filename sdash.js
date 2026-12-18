@@ -11,7 +11,7 @@
   button:disabled:not(.selected):not(.sel):not(.on):not(.active):not(.pick):not(.picked):not(.chosen):not(.right):not(.wrong):not(.correct):not(.ok):not(.no):not(.done):not(.o):not(.x):not(.t):not(.win):hover{background:#eceff1!important;}
   textarea:focus, input[type="text"]:focus, input[type="number"]:focus, input[type="url"]:focus, input:not([type]):focus{
     outline:none!important;border:2px solid #1e63d6!important;box-shadow:0 0 0 4px rgba(30,99,214,.18)!important;}
-  @media (pointer:coarse){ button, .btn, a.task-link{min-height:44px;} }
+  @media (pointer:coarse){ button, .btn, a.task-link{min-height:48px;} } /* 12-18 선생님 기준: 44 → 48px */
   `;
   const st = document.createElement('style'); st.id = 'sdash-css'; st.textContent = css; document.head.appendChild(st);
 
@@ -50,7 +50,11 @@
   const roleCss = document.createElement('style'); roleCss.textContent = `
     #stickyBar{background:#1a237e!important;border-bottom-color:#0d1450!important;}
     #unitTitleBar{background:rgba(255,255,255,.12)!important;}
-    #stickyBar #prevBtn:not(:disabled){background:#fff!important;color:#1a237e!important;border-color:#fff!important;}
+    /* 12-18 선생님 UI 기준 1: 나란한 두 버튼을 똑같이 강조하지 않기 — '이전'은 글자 버튼, '다음'만 채움.
+       지금 화면에 아직 '미완료'가 있으면 '다음'도 테두리만(화면 안 확인·제출 버튼이 메인), 끝나면 '다음'을 채움 */
+    #stickyBar #prevBtn:not(:disabled){background:transparent!important;color:#e8eaed!important;border:2px solid transparent!important;text-decoration:underline;text-underline-offset:4px;}
+    #stickyBar #nextBtn.sd-soft:not(:disabled){background:transparent!important;color:#fff!important;border:2px solid rgba(255,255,255,.75)!important;}
+
     .concept-btn:not(:disabled){background:#1565c0!important;border-color:#1565c0!important;color:#fff!important;}
     .share-btn:not(:disabled){background:#fff!important;color:#1565c0!important;border:2px solid #1565c0!important;}
     .badge.pending{background:#fff3e0!important;color:#e65100!important;}`;
@@ -134,3 +138,16 @@
   document.addEventListener('dragstart', function(e){ var n=e.target; if(n && n.nodeName!=='IMG' && !(n.closest && n.closest('svg'))) stop(e); }, true);
   document.addEventListener('beforeinput', function(e){ if(/^insertFrom(Paste|Drop)/.test(e.inputType||'')) stop(e); }, true);
 }catch(e){}})();
+
+
+/* ✨ 2026-12-18 선생님 UI 기준: 공통 움직임(ui-motion.js) 불러오기 + '다음' 버튼 강조 조절 */
+(function(){
+  if(!window.UIM && !document.querySelector('script[src*="ui-motion.js"]')){ const sc = document.createElement('script'); sc.src = 'ui-motion.js'; document.head.appendChild(sc); }
+  const nb = document.getElementById('nextBtn'); if(!nb || !document.getElementById('stickyBar')) return;
+  let t = null;
+  const paint = ()=>{ const pages = [...document.querySelectorAll('#taskContainer [data-task-id], #taskContainer > .task-card, #taskContainer > section')];
+    const cur = pages.find(p=> p.offsetParent !== null); if(!cur) { nb.classList.remove('sd-soft'); return; }
+    nb.classList.toggle('sd-soft', !!cur.querySelector('.badge.pending')); };
+  const later = ()=>{ clearTimeout(t); t = setTimeout(paint, 120); };
+  paint(); new MutationObserver(later).observe(document.getElementById('taskContainer') || document.body, { subtree:true, childList:true, attributes:true, attributeFilter:['class','style'] });
+})();

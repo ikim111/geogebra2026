@@ -42,13 +42,13 @@
 <div class="head"><a id="backLink" href="mgmt-9x3k7f2p.html">← 목차</a><b id="hd">🧭 방탈출 보드게임 안내</b><a id="pvLink" style="justify-self:end" target="_blank" rel="noopener" href="escape0.html?preview=1">👀 학생 화면 미리보기</a></div>
 <div class="wrap">
   <div class="rounds" id="rounds"></div>
-  <div id="guide"><div id="slide"></div>
+  <div id="guide"><div id="slide" data-step-area></div>
     <div class="bar"><button class="btn" id="prev">◀ 이전</button><button class="btn p" id="next">다음 ▶</button><span class="why" id="pg" style="margin-left:auto"></span></div>
     <div class="note">← → 방향키로도 넘길 수 있어요. 학생 디벗과는 연결되지 않아요 — 모둠이 디벗에서 회차 주소를 열고 직접 [항해 시작]을 눌러요. 끝나면 항해 일지에서 반·모둠·번호를 골라 기록을 남겨요.</div></div>
   <div id="recWrap" style="display:none"><div class="rec">
     <div class="f"><b>학년·반</b><span id="fG"></span><span class="sp"></span><span id="fC"></span></div>
     <div class="f"><b>회차</b><span id="fR"></span><span class="sp"></span><label style="font-size:14px"><input type="checkbox" id="fAll"> 같은 모둠 기록 모두 보기</label><label style="font-size:14px;margin-left:10px"><input type="checkbox" id="fHid"> 숨긴 줄 보기</label></div>
-    <div id="tb"><div class="emp">불러오는 중…</div></div>
+    <div id="tb" data-flip><div class="emp">불러오는 중…</div></div>
     <div class="tools"><span id="cnt"></span></div></div></div>
 </div>
 <script>
@@ -104,7 +104,7 @@
     let k = 0;
     $('tb').innerHTML = '<table><tr><th>순위</th><th>모둠</th><th>모둠원</th><th>탈출 시간</th><th>별</th><th>힌트</th><th>벌점·틀린 답</th><th>멈춤</th><th>끝난 때</th><th></th></tr>' + rows.map(v => {
       const rk = (v.hid || v.out) ? '–' : (++k <= 3 ? ['🥇','🥈','🥉'][k-1] : k);
-      return `<tr style="${v.hid?'opacity:.45':''}"><td class="md">${rk}</td><td>${v.m}모둠</td><td class="mm">${(v.mem||[]).join('·')}번</td>`
+      return `<tr data-key="${v.id}" style="${v.hid?'opacity:.45':''}"><td class="md">${rk}</td><td>${v.m}모둠</td><td class="mm">${(v.mem||[]).join('·')}번</td>`
         + `<td>${v.out ? `<span class="no">못 나옴</span><span class="ov">푼 자물쇠·기계 ${v.solved||0}개</span>` : fm(v.ms) + (v.over ? '<span class="ov">⏰ 시간 넘김</span>' : '')}</td>`
         + `<td class="st">${'★'.repeat(v.st||0)}<em>${'★'.repeat(5-(v.st||0))}</em></td><td>${v.hint||0}번</td><td>${v.pen||0} · ${v.wrong||0}</td><td>${v.pause>=60000 ? Math.round(v.pause/60000)+'분' : '–'}</td>`
         + `<td>${when(v.ts||v.end)}</td><td><button class="hd" data-h="${v.id}" data-on="${v.hid?0:1}">${v.hid?'되살리기':'숨기기'}</button></td></tr>`; }).join('') + '</table>';

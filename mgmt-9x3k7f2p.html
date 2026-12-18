@@ -67,7 +67,7 @@
   .link-box input{width:100%;box-sizing:border-box;border:1px solid #999;border-radius:6px;padding:10px;font-size:14px;}
   .lb-note{color:#555;font-size:12px;margin:6px 0;}
   .lb-row{display:flex;justify-content:space-between;gap:8px;}
-  .lb-row button{min-height:44px;border-radius:8px;padding:0 14px;font-size:13px;font-weight:bold;cursor:pointer;}
+  .lb-row button{min-height:48px;border-radius:8px;padding:0 14px;font-size:13px;font-weight:bold;cursor:pointer;}
   .lb-reset{background:#fff;border:1px solid #999;color:#333;}
   .lb-save{background:#2e7d32;border:none;color:#fff;}
   .lb-msg{color:#c62828;font-size:12px;margin-top:4px;}
@@ -966,5 +966,6 @@ async function fxDelete(cls, key){
   new MutationObserver(place).observe(p2, { attributes:true, attributeFilter:['style','class'] }); place();
 })();</script>
 <script src="trash.js"></script>
+<script src="ui-motion.js"></script>
 </body>
 </html>
