@@ -39,7 +39,7 @@
   .rec .hd{min-height:34px;padding:0 8px;border-radius:8px;border:1px solid #b0b6bb;background:#fff;color:#666;font-size:12.5px;cursor:pointer}.rec .emp{color:#777;text-align:center;padding:24px}
   .rec .tools{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;font-size:13px;color:#666;align-items:center}
 </style></head><body>
-<div class="head"><a id="backLink" href="mgmt-9x3k7f2p.html">← 목차</a><b id="hd">🧭 방탈출 보드게임 안내</b><span></span></div>
+<div class="head"><a id="backLink" href="mgmt-9x3k7f2p.html">← 목차</a><b id="hd">🧭 방탈출 보드게임 안내</b><a id="pvLink" style="justify-self:end" target="_blank" rel="noopener" href="escape0.html?preview=1">👀 학생 화면 미리보기</a></div>
 <div class="wrap">
   <div class="rounds" id="rounds"></div>
   <div id="guide"><div id="slide"></div>
@@ -63,6 +63,7 @@
   const paint = () => {
     $('rounds').querySelectorAll('button').forEach(b => b.classList.toggle('on', tab==='rec' ? b.dataset.r==='rec' : +b.dataset.r === round && b.dataset.r!=='rec'));
     $('guide').style.display = tab==='rec' ? 'none' : ''; $('recWrap').style.display = tab==='rec' ? '' : 'none';
+    const pl = $('pvLink'); if(pl) pl.href = 'escape'+round+'.html?preview=1';
     if(tab==='rec') return paintRec();
     const N = EGUIDE.count(round); $('slide').innerHTML = EGUIDE.html(round, page);
     $('prev').disabled = page === 0; $('next').disabled = page >= N-1; $('pg').textContent = `${page+1} / ${N}`; };

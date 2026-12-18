@@ -63,7 +63,7 @@ document.body.insertAdjacentHTML('afterbegin', `
 
 const $ = id => document.getElementById(id);
 const S = {start:null, acc:0, running:false, begun:P, pen:0, hint:0, wrong:0, penMs:0, wrongMs:0, solved:{}, hintLv:{}, seen:[], t0:0, pauseMs:0, pauseAt:0, up:0};   // t0=시작 시각, pauseMs=멈춘 시간(기록용), up=시간 끝 알림(2026-11-25)
-const KEY='escape:'+location.pathname.replace(/\.html$/,''); let saveOff=false;
+const KEY='escape:'+location.pathname.replace(/\.html$/,''); const PV=/[?&]preview=1/.test(location.search); let saveOff=PV;   // 👀 교사 미리보기(12-18): 이어 하기·기록 저장 안 함
 const DONE_KEY=KEY+':done', ROUND=(G.round!=null)?G.round:+((location.pathname.match(/escape(\d)/)||[])[1]||0);   // 기록용 회차 번호(2026-11-25)
 const LIMIT = (G.limitMin||45)*60000;
 const elapsed = ()=> S.acc + (S.running ? Date.now()-S.start : 0) + S.penMs + S.wrongMs;
@@ -288,6 +288,7 @@ function recForm(rec){
   paint(); }
 const fbLoad = src => new Promise((ok, no) => { const sc=document.createElement('script'); sc.src=src; sc.onload=ok; sc.onerror=no; document.head.appendChild(sc); });
 function saveRec(cls, data, n, ok, fail){
+  if(PV){ toast('👀 미리보기라 기록은 저장하지 않았어요.'); ok(); return; }
   const V='https://www.gstatic.com/firebasejs/10.12.2/', FB={ apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest' };
   (window.firebase && firebase.database ? Promise.resolve() : fbLoad(V+'firebase-app-compat.js').then(()=>Promise.all([fbLoad(V+'firebase-auth-compat.js'), fbLoad(V+'firebase-database-compat.js')])))
   .then(()=>{ if(!firebase.apps.length) firebase.initializeApp(FB); return firebase.auth().signInAnonymously(); })
@@ -298,7 +299,7 @@ function save(){ if(saveOff) return; if(P ? !(flow||Object.keys(got).length) : !
   const d={t:Date.now(), t0:S.t0, pauseMs:S.pauseMs, pauseAt:S.pauseAt, acc:S.acc+(S.running?Date.now()-S.start:0), running:S.running, pen:S.pen, hint:S.hint, wrong:S.wrong, penMs:S.penMs, wrongMs:S.wrongMs, solved:S.solved, hintLv:S.hintLv, seen:S.seen, penDone:S.penDone||{}, flow, got};
   try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){} }
 setInterval(save, 1000); window.addEventListener('pagehide', save);
-(function restore(){ let d=null; try{ d=JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){}
+(function restore(){ if(PV) return; let d=null; try{ d=JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){}
   if(!d || Date.now()-d.t > 3*3600000) return;
   ['acc','pen','hint','wrong','penMs','wrongMs','solved','hintLv','seen','t0','pauseMs','pauseAt','penDone'].forEach(k=>{ if(d[k]!==undefined) S[k]=d[k]; });
   if(P){ flow=d.flow||0; Object.assign(got, d.got||{}); paintBadges(); glowNow(); }
@@ -309,7 +310,7 @@ setInterval(save, 1000); window.addEventListener('pagehide', save);
   const r=$('resetGame'); r.onclick=e=>{ e.preventDefault(); if(r.dataset.sure){ saveOff=true; try{ localStorage.removeItem(KEY); }catch(_){} location.reload(); } else { r.dataset.sure=1; r.textContent='정말 처음부터? 한 번 더 누르세요'; } };
   tick(); })();
 /* 2026-11-25: TV 연동을 없앰(선생님 결정). 끝났는데 기록을 못 남긴 화면은 새로고침해도 다시 보여 준다(2시간) */
-if(!P){ let d=null; try{ d=JSON.parse(localStorage.getItem(DONE_KEY)||'null'); }catch(e){}
+if(!P && !PV){ let d=null; try{ d=JSON.parse(localStorage.getItem(DONE_KEY)||'null'); }catch(e){}
   if(d && !d.saved && Date.now()-d.end < 2*3600000 && !S.begun){ saveOff=true; renderDone(d); } }
 if(/[?&]go=1/.test(location.search)) try{ history.replaceState(null,'',location.pathname); }catch(e){}
 /* 🧹 2026-11-25: 앞 모둠(앞 반)이 하던 게임이 남아 있으면(시작한 지 50분 넘음) 새로 시작할지 묻는다 */
@@ -320,6 +321,7 @@ function askStale(){ if(askedStale||P) return; askedStale=true;
   document.body.appendChild(ov);
   $('stNew').onclick=()=>{ saveOff=true; try{ localStorage.removeItem(KEY); localStorage.removeItem(DONE_KEY); }catch(_){} location.reload(); };
   $('stKeep').onclick=()=>ov.remove(); }
+if(PV) (function(){ const b=document.createElement('div'); b.textContent='👀 교사 미리보기 — 진행과 기록은 저장되지 않아요'; b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#e8f0fe;color:#0052a3;font:bold 13px sans-serif;text-align:center;padding:6px;border-top:1px solid #b3d1ff;pointer-events:none'; (document.body||document.documentElement).appendChild(b); })();
 function toast(t){ const d=document.createElement('div'); d.className='escToast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(), 9000); }
 (function(){ const st=document.createElement('style'); st.textContent=`
 #recBox{margin:16px 0 0;background:#fffaf0;border:2px solid #c9a55a;border-radius:12px;padding:12px 14px;color:#3b2a12;text-align:left;font-family:inherit}
