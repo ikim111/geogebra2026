@@ -86,6 +86,13 @@
   .chapter-title .cnt{margin-left:auto;font-size:11.5px;font-weight:normal;opacity:.75;}
   .chapter-body{display:flex;flex-direction:column;gap:10px;}
   .chapter-body.closed{display:none;}
+  .ut-search{position:relative;display:flex;align-items:center;gap:8px;margin:0 0 16px;}
+  .ut-search .ut-ico{position:absolute;left:16px;font-size:16px;pointer-events:none;}
+  .ut-search input{flex:1;min-height:48px;border:2px solid #c5cae9;border-radius:24px;padding:0 48px 0 44px;font-size:15px;font-family:inherit;background:#fff;-webkit-appearance:none;}
+  .ut-search input::-webkit-search-cancel-button{display:none;}
+  .ut-search #unitSearchX{position:absolute;right:8px;width:36px;height:36px;min-height:36px;border:0;border-radius:50%;background:#e8eaf6;color:#1a237e;font-size:20px;font-weight:bold;cursor:pointer;line-height:1;}
+  .ut-search .ut-n{position:absolute;right:52px;font-size:12.5px;color:#666;pointer-events:none;}
+  .ut-hit{outline:3px solid #ffca28;outline-offset:2px;border-radius:10px;}
   .ch-bulk{margin-left:auto;display:inline-flex;gap:6px;}
   .ch-bulk-btn{background:#fff;color:#1565c0;border:2px solid #1565c0;border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:bold;cursor:pointer;font-family:inherit;}
   .ch-bulk-btn.lock{color:#c62828;border-color:#c62828;}
@@ -192,7 +199,7 @@
     <label>반</label>
     <div class="class-grid" id="classGrid"></div>
     <input type="hidden" id="classNo">
-    <button id="nextBtn" class="gate-start">다음 →</button>
+    <button id="nextBtn" class="gate-start" data-magnet>다음 →</button>
     <div id="gateMsg"></div>
   </div>
 </div>
@@ -210,6 +217,8 @@
         <button type="button" id="rpToggle" class="rp-tg">펼치기</button></div>
       <div id="rpList" class="rp-list" style="display:none;"></div>
     </div>
+    <!-- 🔎 2026-12-18 선생님 UI 부품: 서치바(활동 찾기) — 입력하면 바로 걸러짐, × 로 지우기 -->
+    <div class="ut-search"><span class="ut-ico" aria-hidden="true">🔍</span><input type="search" id="unitSearch" placeholder="활동 찾기 (예: 피타고라스, 36, 방탈출)" autocomplete="off"><button type="button" id="unitSearchX" aria-label="지우기" style="display:none">×</button><span id="unitSearchN" class="ut-n"></span></div>
     <div class="unit-list" id="unitList"></div>
   </div>
 </div>
@@ -966,6 +975,40 @@ async function fxDelete(cls, key){
   new MutationObserver(place).observe(p2, { attributes:true, attributeFilter:['style','class'] }); place();
 })();</script>
 <script src="trash.js"></script>
+<script>
+/* 🔎 활동 찾기(2026-12-18): 목차를 다시 그려도(실시간) 걸러진 채로 유지. 찾는 동안 맞는 대단원은 펼쳐 보이고 접힘 상태는 저장하지 않음 */
+(function(){
+  const inp = document.getElementById('unitSearch'), x = document.getElementById('unitSearchX'), nEl = document.getElementById('unitSearchN'), list = document.getElementById('unitList');
+  if(!inp || !list) return;
+  const norm = t=> String(t||'').replace(/\s+/g,'').toLowerCase();
+  function apply(){
+    const q = norm(inp.value); x.style.display = q ? '' : 'none';
+    let hits = 0;
+    const rows = el=> [...el.children];
+    const show = (el, on)=>{ el.style.display = on ? '' : 'none'; };
+    if(!q){ list.querySelectorAll('[data-us]').forEach(el=>{ el.style.display = ''; delete el.dataset.us; }); nEl.textContent = ''; return; }
+    let cur = null;
+    rows(list).forEach(el=>{
+      el.dataset.us = '1';
+      if(el.classList.contains('chapter-title')){ cur = el; return; }
+      if(el.classList.contains('chapter-body') && cur){
+        const all = norm(cur.textContent).includes(q); let any = 0, title = null;
+        rows(el).forEach(g=>{ g.dataset.us = '1';
+          if(g.classList.contains('group-title')){ title = g; return; }
+          let n = 0; rows(g).forEach(r=>{ r.dataset.us = '1'; const ok = all || norm(r.textContent).includes(q); show(r, ok); if(ok) n++; });
+          show(g, n > 0); if(title){ show(title, n > 0); title = null; } any += n; });
+        show(cur, any > 0); el.style.display = any ? 'flex' : 'none'; hits += any; cur = null; return;
+      }
+      const ok = norm(el.textContent).includes(q); show(el, ok); if(ok) hits++;
+    });
+    nEl.textContent = hits + '개';
+  }
+  inp.addEventListener('input', apply);
+  x.addEventListener('click', ()=>{ inp.value = ''; apply(); inp.focus(); });
+  inp.addEventListener('keydown', e=>{ if(e.key === 'Escape'){ inp.value = ''; apply(); } });
+  new MutationObserver(()=>{ if(inp.value) apply(); }).observe(list, { childList:true });
+})();
+</script>
 <script src="ui-motion.js"></script>
 </body>
 </html>

@@ -24,7 +24,39 @@
   }
   /* 손가락(터치) 기기: 버튼 높이 48px 이상 */
   @media (pointer:coarse){ button, .btn, a.task-link{min-height:48px;} }
-  .uim-ghost{position:absolute;pointer-events:none;z-index:5;box-sizing:border-box;}
+  /* ── 12-18 선생님 UI 부품 ── */
+  /* 세그먼트 컨트롤: 붙은 선택지 한 줄, 고른 것만 채움(바탕이 미끄러져 감 — 탭과 같은 움직임) */
+  .uim-seg{display:inline-flex!important;gap:0!important;border:2px solid #1565c0;border-radius:10px;overflow:hidden;background:#fff;vertical-align:middle;}
+  .uim-seg>button{border:0!important;border-radius:0!important;margin:0!important;min-height:44px;}
+  .uim-seg>button+button{border-left:1px solid #90caf9!important;}
+  @media (pointer:coarse){ .uim-seg>button{min-height:48px;} }
+  /* 토글 스위치: 켜짐=파랑·동그라미 오른쪽 / 꺼짐=회색·왼쪽 */
+  input.uim-sw{-webkit-appearance:none;appearance:none;width:52px;height:30px;border-radius:15px;background:#b0bec5;position:relative;vertical-align:middle;cursor:pointer;margin:0 8px 0 0;flex:0 0 auto;transition:background .2s;}
+  input.uim-sw::before{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.34,1.56,.64,1);}
+  input.uim-sw:checked{background:#1565c0;} input.uim-sw:checked::before{transform:translateX(22px);}
+  input.uim-sw:focus-visible{outline:3px solid #90caf9;outline-offset:2px;}
+  label.uim-swl{display:inline-flex!important;align-items:center;min-height:48px;cursor:pointer;}
+  /* 슬라이더: 손잡이 28px + 값 말풍선 */
+  input[type=range]{min-height:36px;}
+  input[type=range]::-webkit-slider-thumb{width:28px;height:28px;}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;}
+  .uim-tip{position:fixed;z-index:99998;transform:translate(-50%,-100%);background:#1a237e;color:#fff;font-weight:bold;font-size:15px;border-radius:8px;padding:4px 10px;pointer-events:none;white-space:nowrap;}
+  .uim-tip::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#1a237e;}
+  /* 프로그레스 바: 부드럽게 늘어나기 + % */
+  .progress-fill{transition:width .3s cubic-bezier(.2,.8,.2,1)!important;}
+  .uim-pct{margin-left:8px;font-weight:bold;font-variant-numeric:tabular-nums;opacity:.9;}
+  /* 스켈레톤: 불러오는 동안 회색 뼈대 + 은은한 반짝임 */
+  .uim-skel{display:flex;flex-direction:column;gap:16px;padding:8px 0;}
+  .uim-skel .sk-card{background:#fff;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .uim-skel .sk{height:14px;border-radius:7px;background:linear-gradient(90deg,#eceff1 0%,#f7f9fa 40%,#eceff1 80%);background-size:300% 100%;animation:uimShine 1.4s ease-in-out infinite;}
+  .uim-skel .sk.t{height:20px;width:45%;} .uim-skel .sk.s{width:70%;}
+  @keyframes uimShine{0%{background-position:100% 0}100%{background-position:0 0}}
+  .uim-skel .sk-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+  /* 롱 프레스: 1초 꾹 — 누르는 동안 빨갛게 차오름 */
+  .uim-lp{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
+  .uim-lp .uim-lpfill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(229,57,53,.28);pointer-events:none;}
+  .uim-lp .uim-lpk{font-size:.78em;font-weight:normal;opacity:.75;margin-left:4px;}
+    .uim-ghost{position:absolute;pointer-events:none;z-index:5;box-sizing:border-box;}
   .uim-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;display:flex;align-items:center;gap:16px;
     background:#263238;color:#fff;border-radius:12px;padding:8px 8px 8px 24px;font-size:15px;font-weight:bold;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100vw - 32px);}
   .uim-toast button{min-height:48px;padding:0 16px;border-radius:8px;border:2px solid #90caf9;background:transparent;color:#90caf9;font-weight:bold;font-size:15px;cursor:pointer;font-family:inherit;}
@@ -184,7 +216,7 @@
   /* 7) 나란히 붙은 버튼 사이 8px -------------------------------------------------- */
   const gapFix = root=>{
     (root.querySelectorAll ? root.querySelectorAll('button + button, .btn + .btn, button + .btn, .btn + button') : []).forEach(b=>{
-      if(b._uimG) return; const a = b.previousElementSibling; if(!a || !b.offsetParent || !a.offsetParent) return;
+      if(b._uimG || b.closest('.uim-seg')) return; const a = b.previousElementSibling; if(!a || !b.offsetParent || !a.offsetParent) return;
       const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
       if(!ra.width || !rb.width) return;
       const same = Math.abs(ra.top - rb.top) < ra.height / 2 && rb.left >= ra.right - 1;
@@ -193,6 +225,87 @@
     });
   };
 
+  /* ===== 12-18 선생님 UI 부품 ===== */
+  /* 토글 스위치: 켜고 끄는 설정 체크박스(정해 둔 것 + data-switch) */
+  const SWITCH_IDS = ['rpShowDone','fAll','fHid','regradeAllChk','acShowFb','incDoing'];
+  const paintSwitch = ()=>{ document.querySelectorAll(SWITCH_IDS.map(i=> '#'+i).join(',') + ', input[type=checkbox][data-switch]').forEach(c=>{ if(c.classList.contains('uim-sw')) return; c.classList.add('uim-sw'); const l = c.closest('label'); if(l) l.classList.add('uim-swl'); }); };
+
+  /* 슬라이더 말풍선: 끄는 동안 손잡이 위에 지금 값 */
+  let tip = null;
+  const showTip = r=>{ if(!tip){ tip = document.createElement('div'); tip.className = 'uim-tip'; document.body.appendChild(tip); }
+    const b = r.getBoundingClientRect(), min = +r.min || 0, max = +(r.max || 100), k = (r.value - min) / ((max - min) || 1);
+    tip.textContent = r.dataset.unit ? r.value + r.dataset.unit : r.value; tip.style.left = (b.left + 14 + k * (b.width - 28)) + 'px'; tip.style.top = (b.top - 8) + 'px'; tip.style.display = ''; };
+  const hideTip = ()=>{ if(tip) tip.style.display = 'none'; };
+  document.addEventListener('input', e=>{ if(e.target && e.target.type === 'range') showTip(e.target); }, true);
+  document.addEventListener('pointerdown', e=>{ if(e.target && e.target.type === 'range') showTip(e.target); }, true);
+  ['pointerup','pointercancel','change'].forEach(t=> document.addEventListener(t, e=>{ if(e.target && e.target.type === 'range') setTimeout(hideTip, t === 'change' ? 700 : 600); }, true));
+
+  /* 프로그레스 바 %: .progress-row 안 막대 폭을 % 숫자로(바뀌면 숫자도 셈) */
+  const paintPct = ()=>{ document.querySelectorAll('.progress-fill').forEach(f=>{ const w = parseFloat(f.style.width); if(isNaN(w)) return;
+    const row = f.closest('.progress-row') || f.parentElement.parentElement; if(!row) return;
+    let p = row.querySelector('.uim-pct'); const txt = row.querySelector('.progress-text') || row.lastElementChild;
+    if(!p){ p = document.createElement('span'); p.className = 'uim-pct'; (txt && txt !== f.parentElement ? txt : row).after ? (txt && txt !== f.parentElement ? txt.after(p) : row.appendChild(p)) : row.appendChild(p); }
+    const v = Math.round(w) + '%'; if(p.textContent !== v) p.textContent = v; }); };
+
+  /* 성공하면 짧게 튀기: '미완료'가 '완료'로 바뀌는 순간 */
+  const pop = el=> anim(el, [{ scale:'1' }, { scale:'1.25' }, { scale:'1' }], { duration:260, easing:SPRING });
+
+  /* 스켈레톤: '불러오는 중…'만 있는 넓은 상자를 회색 뼈대로(화면이 내용을 넣으면 저절로 사라짐) */
+  const SK_RE = /^\s*(⏳\s*)?불러오는 중/;
+  const skelOne = el=>{ if(el.dataset.uimSk || el.children.length || !SK_RE.test(el.textContent)) return; if(el.closest('button, .uim-skel, td, select, label')) return;
+    if(el.getBoundingClientRect().width < 200) return;
+    el.dataset.uimSk = '1'; const t = el.textContent.trim();
+    const card = ()=> '<div class="sk-card"><div class="sk t"></div><div class="sk"></div><div class="sk s"></div></div>';
+    el.innerHTML = '<div class="uim-skel" role="status" aria-label="' + t + '"><span class="sk-txt">' + t + '</span>' + card() + card() + card() + '</div>'; };
+  const skel = root=>{ (root.querySelectorAll ? root.querySelectorAll('div, p') : []).forEach(skelOne); if(root.matches && root.matches('div, p')) skelOne(root); };
+
+  /* 롱 프레스: 되돌리기 어려운 버튼(삭제·초기화)은 1초 꾹 눌러야 실행 — 확인창 대신(12-18 선생님 가) */
+  const LP_RE = /(삭제|초기화|모두 지우기|기록 지우기)/;
+  const STUDENT_PAGE = /\/student[^/]*\.html$/.test(location.pathname);   /* 학생 그림 지우기 등은 그대로 */
+  const isDanger = b=> !STUDENT_PAGE && b && b.tagName === 'BUTTON' && !b.closest('[data-nolong]') && (b.hasAttribute('data-longpress') || b.id === 'deleteSelectedBtn' || b.id === 'clearBtn' || LP_RE.test(b.textContent || ''));
+  let lpAt = 0, lp = null;
+  const markLp = root=>{ (root.querySelectorAll ? root.querySelectorAll('button') : []).forEach(b=>{ if(b.dataset.uimLp || !isDanger(b)) return; b.dataset.uimLp = '1'; b.classList.add('uim-lp'); if(!b.title) b.title = '1초 동안 꾹 눌러야 실행돼요'; }); };
+  const lpCancel = ()=>{ if(!lp) return; clearTimeout(lp.t); if(lp.a) lp.a.cancel(); if(lp.f) lp.f.remove(); lp = null; };
+  document.addEventListener('pointerdown', e=>{
+    const b = e.target.closest && e.target.closest('button'); if(!isDanger(b) || b.disabled) return;
+    lpCancel(); markLp(b.parentElement || document);
+    const f = document.createElement('span'); f.className = 'uim-lpfill'; b.appendChild(f);
+    const a = f.animate([{ width:'0%' }, { width:'100%' }], { duration:1000, easing:'linear', fill:'forwards' });
+    lp = { b, f, a, done:false, t: setTimeout(()=>{ if(!lp || lp.b !== b) return; lp.done = true; lpAt = Date.now(); b._uimLpOK = true;
+      if(navigator.vibrate) try{ navigator.vibrate(30); }catch(_){ }
+      const fx = f; setTimeout(()=> fx.remove(), 150); lp = null;
+      b.click();
+      setTimeout(()=>{ if(!document.querySelector('.uim-toast') && Date.now() - lpAlert > 3000) toast('✓ ' + (b.textContent || '').replace(/[\s·]+/g,' ').replace(/\(\d+\)/,'').trim() + ' — 실행했어요', null, null, 2500); }, 1500);
+    }, 1000) };
+  }, true);
+  ['pointerup','pointercancel','pointerleave'].forEach(t=> document.addEventListener(t, e=>{ if(!lp) return; if(t === 'pointerleave' && e.target !== lp.b) return; const b = lp.b; lpCancel(); b._uimShort = Date.now(); }, true));
+  document.addEventListener('contextmenu', e=>{ if(isDanger(e.target.closest && e.target.closest('button'))) e.preventDefault(); }, true);
+  document.addEventListener('click', e=>{
+    const b = e.target.closest && e.target.closest('button'); if(!isDanger(b)) return;
+    if(b._uimLpOK){ b._uimLpOK = false; return; }           /* 1초 다 누른 뒤의 실행 */
+    if(e.detail === 0 && !b._uimShort) return;               /* 키보드(Enter)는 원래대로 확인창 */
+    e.preventDefault(); e.stopImmediatePropagation();
+    if(Date.now() - lpAt < 1500) return;                     /* 꾹 누른 뒤 손 뗄 때 생기는 클릭은 조용히 무시 */
+    b._uimShort = 0;
+    toast('✋ 실수를 막으려고 1초 동안 꾹 눌러야 실행돼요', null, null, 2200);
+    anim(b, [{ translate:'0' }, { translate:'-4px' }, { translate:'4px' }, { translate:'0' }], { duration:220 });
+  }, true);
+  /* 꾹 누른 직후의 확인창은 묻지 않고 '예'로(롱 프레스가 확인을 대신함) */
+  let lpAlert = 0; const oAlert = window.alert.bind(window); window.alert = function(m){ if(Date.now() - lpAt < 4000) lpAlert = Date.now(); return oAlert(m); };   /* 실패 알림이 뜨면 '실행했어요'를 띄우지 않음 */
+  const oConfirm = window.confirm.bind(window);
+  window.confirm = function(m){ if(Date.now() - lpAt < 4000) return true; return oConfirm(m); };
+
+  /* 마그네틱 버튼: 마우스(정밀 포인터)에서만, data-magnet 버튼이 가까운 커서 쪽으로 살짝 끌려옴 */
+  const FINE = window.matchMedia ? matchMedia('(hover:hover) and (pointer:fine)') : { matches:false };
+  document.addEventListener('pointermove', e=>{
+    if(off() || !FINE.matches || e.pointerType !== 'mouse') return;
+    document.querySelectorAll('[data-magnet]').forEach(b=>{ if(!b.offsetParent || b.disabled){ b.style.translate = ''; return; }
+      const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = e.clientX - cx, dy = e.clientY - cy;
+      const reach = Math.max(r.width, r.height) / 2 + 40, d = Math.hypot(dx, dy);
+      if(d < reach){ const k = (1 - d / reach) * 0.18; b.style.transition = 'translate .15s ease-out'; b.style.translate = (dx * k).toFixed(1) + 'px ' + (dy * k).toFixed(1) + 'px'; }
+      else if(b.style.translate){ b.style.transition = 'translate .3s cubic-bezier(.34,1.56,.64,1)'; b.style.translate = ''; } });
+  }, { passive:true });
+
   /* 화면 바뀜 지켜보기 ---------------------------------------------------------- */
   let gapT = null;
   const mo = new MutationObserver(recs=>{
@@ -200,6 +313,7 @@
       if(r.type === 'attributes'){
         const el = r.target;
         if(r.attributeName === 'class'){
+          if(el.classList.contains('badge') && /(^|\s)pending(\s|$)/.test(r.oldValue || '') && !el.classList.contains('pending')) pop(el);
           const was = (r.oldValue || '').split(/\s+/).includes('closed'), now = el.classList.contains('closed');
           if(was !== now && hidesWhenClosed(el)){
             if(!now){ el.dataset.uimDisp = getComputedStyle(el).display; openAnim(el); }
@@ -235,10 +349,12 @@
         if(t.nodeType === 1 && t.closest){ const fb = t.closest('[data-flip]'); if(fb) flipAfter(fb); }
       }
     }
-    clearTimeout(gapT); gapT = setTimeout(()=> gapFix(document.body), 300);
+    for(const r of recs){ if(r.type === 'childList') r.addedNodes.forEach(n=>{ if(n.nodeType === 1){ skel(n); markLp(n); } }); else if(r.type === 'characterData' && r.target.parentElement) skelOne(r.target.parentElement); }
+    clearTimeout(gapT); gapT = setTimeout(()=>{ gapFix(document.body); paintSwitch(); paintPct(); }, 120);
   });
   const start = ()=>{
-    mo.observe(document.body, { subtree:true, childList:true, characterData:true, characterDataOldValue:true, attributes:true, attributeFilter:['class'], attributeOldValue:true });
+    mo.observe(document.body, { subtree:true, childList:true, characterData:true, characterDataOldValue:true, attributes:true, attributeFilter:['class','style'], attributeOldValue:true });
+    skel(document.body); markLp(document); paintSwitch(); paintPct();
     document.querySelectorAll('[data-flip]').forEach(remember);
     gapFix(document.body);
   };
