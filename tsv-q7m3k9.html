@@ -133,7 +133,7 @@ window.tHomeRoom = ()=> (CLS && CLS !== 'all') ? CLS : (_c || '');   // 🏠 교
 /* ---------- 묶음 고르기 ---------- */
 function paintGroups(){
   $('grpBtns').innerHTML = Object.entries(SV.GROUPS).map(([k,v])=> `<button class="btn${k===G?' sel':''}" data-g="${k}">${v.name} ${v.cls[0]}~${v.cls[3]}반</button>`).join('');
-  $('grpBtns').querySelectorAll('button').forEach(b=> b.onclick = ()=>{ G = b.dataset.g; CLS = 'all'; history.replaceState(null,'','?g='+G); load(); });
+  $('grpBtns').querySelectorAll('button').forEach(b=> b.onclick = ()=>{ if(b.dataset.g === G) return; if(edDirty && !confirm('고치던 문항을 저장하지 않고 다른 묶음으로 갈까요?')) return; edDirty = false; ED = null; G = b.dataset.g; CLS = 'all'; history.replaceState(null,'','?g='+G); load(); });   // 12-21: 묶음을 바꾸면 고치던 판을 버리고 새 묶음 판을 그림(전엔 앞 묶음 판·잠금이 남는 버그)
   $('pvLink').href = 'studentsv.html?preview=1&g='+G;
 }
 document.querySelectorAll('.tabs .btn').forEach(b=> b.onclick = ()=>{
@@ -247,14 +247,14 @@ $('csvBtn').onclick = ()=>{
 /* ---------- 문항 고치기 ---------- */
 let ED = null, edDirty = false;
 const respCount = () => SV.GROUPS[G].cls.reduce((s,c)=> s + Object.values(RECS[c]||{}).filter(r=> r && !r.test).length, 0);
-const typoOnly = () => respCount() > 0;
+const typoOnly = () => false;   // 12-21 선생님 결정: 응답이 들어와도 문항 지우기·넣기·순서·보기 모두 됨(받은 답은 문항 id로 그대로 남고, 지운 문항 답은 결과에서만 안 보임)
 function paintEdMode(){
   $('edGrp').textContent = SV.GROUPS[G].name + ' ' + SV.GROUPS[G].cls[0] + '~' + SV.GROUPS[G].cls[3] + '반';
   const n = respCount();
-  $('edMode').innerHTML = n ? `<span class="warn">⚠ 이 묶음에 응답이 ${n}명 들어와서 오타만 고칠 수 있어요.</span> <span class="muted">문항 넣기·빼기·순서 바꾸기·보기 개수 바꾸기는 잠겨요(결과가 섞이지 않게).</span>` : '<span class="good">아직 응답이 없어서 자유롭게 고칠 수 있어요.</span>';
-  $('edAdd').classList.toggle('hide', !!n);
-  $('edReset').disabled = !!n;
-  $('edCopy').disabled = !!n;
+  $('edMode').innerHTML = n ? `<span class="warn">이 묶음에 응답이 ${n}명 들어와 있어요.</span> <span class="muted">문항을 지우거나 고쳐도 받은 답은 그대로 남아요. 지운 문항의 답은 결과에서만 안 보이고, 다시 넣으면 다시 보여요.</span>` : '<span class="good">아직 응답이 없어요.</span>';
+  $('edAdd').classList.remove('hide');
+  $('edReset').disabled = false;
+  $('edCopy').disabled = false;
   if(ED && !edDirty) paintEditor();
 }
 function paintEditor(){
