@@ -73,7 +73,10 @@
     summary(g, k){ return ' 벌점 '+sum(arr(((g.s||{}).pen||{})[k])); },
     previewMe(g){ const s = g.s||{}; if(s.stage==='choose') return s.chooser; return g.order.find(k=> (s.picks||{})[k]==null) || g.order[0]; },
     turnOf(g){ const s = g.s||{}; if(s.stage==='choose') return s.chooser; return null; },
-    view(g, me, A){
+    view(g, me, A0){
+      // 12-22 고침: Firebase는 빈 {}·[]를 저장하지 않아 칸이 사라짐 → 그리기·저장 전에 채워 둔다(빈 게임판 오류)
+      const FIX = g=>{ const s = g.s = g.s||{}; s.hands = s.hands||{}; s.pen = s.pen||{}; s.picks = s.picks||{}; (g.order||[]).forEach(k=>{ s.hands[k] = s.hands[k]||[]; s.pen[k] = s.pen[k]||[]; }); return g; }; FIX(g);
+      const A = Object.assign({}, A0, { tx: fn => A0.tx(g2=> fn(FIX(g2))) });
       const s = g.s, E = BGP.esc, picks = s.picks || {};
       // 움직임: 앞 화면과 비교해 새로 놓인 카드·가져간 줄·새 공개를 찾는다(화면 꾸밈만, 저장 안 함)
       const P = PREV[A.id||'x'] || {}; const rowsNow = s.rows.map(arr);

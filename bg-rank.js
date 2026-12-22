@@ -74,7 +74,10 @@
            '💡 카드 80장 중 1은 1장뿐, 12는 12장! 어떤 수가 남았을지 세어 보면 유리해요.'],
     init(order){ const g = { order, players:{}, s:{ round:1, score:{}, rank:[] } }; deal(g); return g.s; },
     summary(g,k){ const s=g.s||{}; return ' 🂠 '+arr((s.hands||{})[k]).length+' · ⭐ '+((s.score||{})[k]||0); },
-    view(g, me, A){
+    view(g, me, A0){
+      // 12-22 고침: Firebase는 빈 {}·[]를 저장하지 않아 칸이 사라짐 → 그리기·저장 전에 채워 둔다(빈 게임판 오류)
+      const FIX = g=>{ const s = g.s = g.s||{}; s.score = s.score||{}; s.rank = s.rank||[]; s.hands = s.hands||{}; s.out = s.out||[]; (g.order||[]).forEach(k=>{ s.hands[k] = s.hands[k]||[]; }); return g; }; FIX(g);
+      const A = Object.assign({}, A0, { tx: fn => A0.tx(g2=> fn(FIX(g2))) });
       const s = g.s, E = BGP.esc;
       const cur = g.order[g.turn], myTurn = g.phase==='play' && cur===me;
       const hand = arr(s.hands[me]);
