@@ -61,7 +61,7 @@ const EMBED = qs.get('embed') === '1';
 // 교사 목차에서 들어오면(g 있음) 반 고르기는 숨김 — 반은 목차가 준 classNo(선생님 12-18)
 if(qs.get('g')) document.getElementById('clsW').style.display = 'none';
 // 게임 줄은 같은 목차 토글 안의 게임끼리만 오가게(선생님 12-18)
-const TOGGLES = [['davinci','leodome'],['rummikub','clue','coup'],['sixnimmt','dice','rank','code']];
+const TOGGLES = [['davinci','leodome'],['rummikub','clue','coup'],['sixnimmt','dice','rank','code','rummy']];
 const MYT = qs.get('g') ? (TOGGLES.find(t=> t.includes(qs.get('g'))) || null) : null;
 if(EMBED) document.body.classList.add('embed');
 let page = EMBED ? 'fb' : (qs.get('p') || 'guide');
