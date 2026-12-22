@@ -52,7 +52,7 @@
     }
   }
   BGP.register('row', {
-    title:'🃏 여섯은 안 돼 (젝스님트 방식)', n:63, gate:59, min:2, max:6, wide:true, fb:'sixnimmt',
+    title:'🃏 여섯은 안 돼 (젝스님트 방식)', n:63, gate:59, min:2, max:6, wide:true, fb:'sixnimmt', video:'https://www.youtube.com/watch?v=9q7SQ6ylIug',
     what:'1~100 숫자 카드를 네 줄에 놓다가, 한 줄의 여섯 번째 카드를 놓게 되면 그 줄을 벌점으로 가져가는 게임이에요. 보드게임 「젝스님트」와 비슷한 방식의 학교판이에요.',
     info:'모둠 2~6명 · 디벗 1인 1대 · 한 판에 카드 10장',
     q:['어떤 카드를 낼 때 가장 고민했나요?','벌점을 피한 나만의 방법은?'],

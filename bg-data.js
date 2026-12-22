@@ -43,7 +43,7 @@ window.BG = {
          '막대끼리 위-아래로 엇갈려 서로 받치게 쌓는다 (못·끈·풀 없이)',
          '책 두 권 사이에 걸쳐 다리를 놓는다',
          '무거운 물체를 올려 얼마나 튼튼한지 실험한다'],
-    video:'https://youtu.be/fU4si-ICQos',
+    video:['https://youtu.be/fU4si-ICQos','https://www.youtube.com/watch?v=nzXF8pFikgg'],
     math:'다리 길이(막대 수)를 늘리면 버티는 무게가 어떻게 달라지는지 재어 비교해 봐요.',
     q:['우리 다리는 무엇을 얼마나 버텼나요?','더 튼튼하게 만들려면 어떻게 바꾸고 싶나요?'] },
   coup: { n:57, icon:'🎭', name:'레지스탕스 쿠', cap:'보드게임 소개 · 블러핑',

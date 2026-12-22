@@ -78,9 +78,9 @@ function showPage(){
 function drawGuide(){
   const G = BG[g], c = (t,b)=>'<div class="gd"><h2>'+t+'</h2>'+b+'</div>';
   if(G.online){ document.getElementById('pGuide').innerHTML = c('🎮 온라인 게임', '<p>이 게임의 설명·조편성·게임 화면은 온라인 게임 교사 화면에 있어요.</p><a class="tab" style="display:inline-block;text-decoration:none" href="tbgp-x7k2m9.html?g='+G.online+'&classNo='+cls+'&p=guide">🎮 교사 화면으로</a>'); return; }
-  const vid = ((G.video||'').match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1];
+  const VL = [].concat(G.video||[]), vidOf = u=>((u||'').match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1];
   let h = c('🎲 어떤 게임?','<p>'+esc(G.what)+'</p>') + c('👥 인원 · 시간 · 준비물','<p>'+esc(G.info)+'</p>')
-    + c('📜 하는 방법','<ol>'+G.how.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+(vid?'<div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/'+vid+'?rel=0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>':''));
+    + c('📜 하는 방법','<ol>'+G.how.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+VL.map(u=>{ const vid=vidOf(u); return vid?'<div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/'+vid+'?rel=0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>':''; }).join(''));
   if(G.pics) h += c('🧩 쌓는 무늬', G.pics.map(p=>'<p><b>'+esc(p.t)+'</b></p><div class="pics">'+p.src.map(u=>'<img src="'+esc(u)+'" alt="">').join('')+'</div>'+(p.note?'<p style="font-size:12px;color:#777">'+esc(p.note)+'</p>':'')).join(''));
   if(G.math) h += c('🔢 게임 속 수학','<p>'+esc(G.math)+'</p>');
   document.getElementById('pGuide').innerHTML = h;

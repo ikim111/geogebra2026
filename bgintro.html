@@ -85,10 +85,11 @@ let ref = null;
   h += card('🎲 어떤 게임?', '<p>'+esc(G.what)+'</p>');
   h += card('👥 인원 · 시간 · 준비물', '<p>'+esc(G.info)+'</p>');
   // 규칙 영상은 화면 안에서 바로 재생(선생님 요청 12-15). 학교에서 막히면 새 창 버튼으로.
-  const vid = ((G.video||'').match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1];
+  // 영상 여러 개 가능(video: 주소 또는 [주소…], 다빈치 다리 12-22)
+  const VL = [].concat(G.video||[]), vidOf = u=>((u||'').match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1];
   h += card('📜 하는 방법', '<ol>'+G.how.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'
-    + (vid ? '<div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/'+vid+'?rel=0" title="규칙 영상" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>' : '')
-    + '<div class="btns">'+(G.play?'<a class="btn" href="'+esc(G.play)+'">🎮 '+esc(G.playLabel||'학교판으로 해 보기')+'</a>':'')+(G.video?'<a class="btn" target="_blank" rel="noopener" href="'+esc(G.video)+'">▶ 영상 새 창에서 보기 ↗</a>':'')+'</div>');
+    + VL.map(u=>{ const vid=vidOf(u); return vid ? '<div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/'+vid+'?rel=0" title="규칙 영상" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>' : ''; }).join('')
+    + '<div class="btns">'+(G.play?'<a class="btn" href="'+esc(G.play)+'">🎮 '+esc(G.playLabel||'학교판으로 해 보기')+'</a>':'')+VL.map((u,i)=>'<a class="btn" target="_blank" rel="noopener" href="'+esc(u)+'">▶ 영상'+(VL.length>1?' '+(i+1):'')+' 새 창에서 보기 ↗</a>').join('')+'</div>');
   // 그림 칸(선생님 자료 그림 그대로, 레오나르돔 12-18)
   if(G.pics) h += card('🧩 쌓는 무늬', G.pics.map(p=>'<p><b>'+esc(p.t)+'</b></p><div class="pics">'+p.src.map(u=>'<img src="'+esc(u)+'" alt="'+esc(p.t)+'">').join('')+'</div>'+(p.note?'<p class="pnote">'+esc(p.note)+'</p>':'')).join(''));
   if(G.math) h += card('🔢 게임 속 수학', '<p>'+esc(G.math)+'</p>');

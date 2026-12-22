@@ -22,5 +22,9 @@ window.BGP = (function(){
     arr(seat.teams).forEach(t=>{ if(!t) return; const g = seat.seats && seat.seats[t.m] && seat.seats[t.m].g; if(!g) return; [t.m].concat(arr(t.e)).forEach(n=>{ if(n!=null && n!=='') out[+n] = +g; }); });
     return out; }
   function assigned(no, teams, seatG){ if(teams && teams[no] != null) return +teams[no]; return (seatG && seatG[no]) || null; }
-  return { seatGroups, assigned, GAMES, MAX_GROUP, esc, keyOf, base, register, tx, addLog, nextTurn };
+  // 규칙 영상(12-22 선생님: 학생도 설명 탭에서 보게) — 게임 정의의 video(유튜브 주소)
+  function videoHtml(G){ const id = ((G.video||'').match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1]; if(!id) return '';
+    return '<div style="position:relative;width:100%;max-width:720px;margin:0 auto;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/'+id+'?rel=0" title="규칙 영상" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>'
+      + '<p style="margin:8px 0 0"><a href="'+esc(G.video)+'" target="_blank" rel="noopener">▶ 영상 새 창에서 보기 ↗</a></p>'; }
+  return { videoHtml, seatGroups, assigned, GAMES, MAX_GROUP, esc, keyOf, base, register, tx, addLog, nextTurn };
 })();
