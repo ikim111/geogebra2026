@@ -13,6 +13,8 @@
   const DIE = n => '<span class="die d'+n+'">'+'<i></i>'.repeat(n)+'</span>';
   const SPOT = ['','🏝️','⛰️','🌋','🏰','🌊','🌲'];
   const ROUNDS = 4, DICE = 8;
+  // 12-22 고침: Firebase는 빈 {}를 저장하지 않아 placed 등이 통째로 사라짐 → 쓰기 전에 채워 둔다(4·5명 첫 판 빈 화면 오류)
+  const fix = s => { s.placed = s.placed||{}; s.left = s.left||{}; s.wl = s.wl||{}; s.score = s.score||{}; s.bills = s.bills||{}; return s; };
   function bills(){ const d = []; [[10,6],[20,8],[30,8],[40,6],[50,6],[60,5],[70,5],[80,5],[90,5]].forEach(([v,n])=>{ for(let i=0;i<n;i++) d.push(v); }); return shuffle(d); }
   function deal(s){
     s.bills = {}; s.placed = {};
@@ -30,7 +32,7 @@
   }
   function name(g,k){ return k==='_w' ? '흰 주사위' : g.players[k].no+'번'; }
   function payout(g){
-    const s = g.s, msg = [];
+    const s = fix(g.s), msg = [];
     for(let c=1;c<=6;c++){
       const pl = s.placed[c] || {}, cnt = {};
       Object.keys(pl).forEach(k=>{ if(pl[k]>0) cnt[k] = pl[k]; });
@@ -41,7 +43,7 @@
     BGP.addLog(g, s.round+'라운드 끝: '+(msg.join(', ') || '가져간 사람 없음'));
   }
   function nextTurn(g){
-    const s = g.s, L = g.order.length;
+    const s = fix(g.s), L = g.order.length;
     for(let i=1;i<=L;i++){ const t = (g.turn + i) % L; if((s.left[g.order[t]]||0) + ((s.wl||{})[g.order[t]]||0) > 0){ g.turn = t; g.turns = (g.turns||0)+1; return; } }
     // 모두 다 놓음 → 라운드 끝
     payout(g);
@@ -71,7 +73,7 @@
     },
     summary(g, k){ const s = g.s||{}; return ' 💰 '+((s.score||{})[k]||0)+' · 🎲 '+((s.left||{})[k]||0); },
     view(g, me, A){
-      const s = g.s, E = BGP.esc, L = g.order.length;
+      const s = fix(g.s), E = BGP.esc, L = g.order.length;
       const cur = g.order[g.turn], myTurn = g.phase==='play' && cur === me;
       const pc = k => k==='_w' ? WCOL : PCOL[g.order.indexOf(k) % PCOL.length]; s.wl = s.wl || {};
       const P = PREV[A.id||'x'] || {}; const rid = s.roll ? s.roll.id : null;
@@ -108,11 +110,11 @@
       }
       A.html(h);
       if(fresh){ SND(); }
-      A.on('roll', ()=> A.tx(g2=>{ const t = g2.s; if(g2.phase!=='play' || g2.order[g2.turn]!==me || t.roll) return;
+      A.on('roll', ()=> A.tx(g2=>{ const t = fix(g2.s); if(g2.phase!=='play' || g2.order[g2.turn]!==me || t.roll) return;
         const n = t.left[me]||0, nw = (t.wl||{})[me]||0; if(!n && !nw) return; const R6 = ()=> 1+Math.floor(Math.random()*6);
         t.roll = { k:me, id:Date.now()+'_'+Math.random().toString(36).slice(2,6), d:Array.from({length:n}, R6).sort(), w:Array.from({length:nw}, R6).sort() };
         return g2; }));
-      const place = n => A.tx(g2=>{ const t = g2.s; if(g2.order[g2.turn]!==me || !t.roll || t.roll.k!==me) return;
+      const place = n => A.tx(g2=>{ const t = fix(g2.s); if(g2.order[g2.turn]!==me || !t.roll || t.roll.k!==me) return;
         const c = arr(t.roll.d).filter(x=>x===n).length, cw = arr(t.roll.w).filter(x=>x===n).length; if(!c && !cw) return;
         t.placed[n] = t.placed[n] || {}; t.wl = t.wl || {};
         if(c){ t.placed[n][me] = (t.placed[n][me]||0) + c; t.left[me] = (t.left[me]||0) - c; }
