@@ -59,7 +59,7 @@
   }
   const SEL = {}; const PREV = {};
   BGP.register('rank', {
-    title:'👑 작은 수가 왕 (달무티 방식)', n:68, gate:68, min:2, max:6, wide:true, fb:'rank', video:'https://www.youtube.com/watch?v=1BeLI-6J-yg',
+    title:'👑 작은 수가 왕 (달무티 방식)', n:68, gate:68, min:2, max:6, wide:true, fb:'rank', video:'https://www.youtube.com/watch?v=YQstOuEE_I4',
     what:'수가 작을수록 센 카드로, 손에 든 카드를 먼저 다 내는 사람이 이기는 카드 게임이에요. 1(왕)은 1장뿐, 12(떠돌이)는 12장 — 카드마다 개수가 달라서, 어떤 카드가 남았는지 세어 보면 유리해요.',
     info:'모둠 2~6명 · 디벗 1인 1대 · 3라운드',
     q:['어떤 카드를 언제 낼지 정할 때 무엇을 세어 보거나 따져 봤나요?','게임을 하면서 가장 재미있었던(또는 아쉬웠던) 순간은?'],

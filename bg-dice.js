@@ -55,7 +55,7 @@
   }
   const PREV = {};
   BGP.register('dice', {
-    title:'🎰 주사위 카지노 (라스베가스 방식)', n:67, gate:67, min:2, max:5, fb:'dice', video:'https://www.youtube.com/watch?v=DsMyQeoMoUE',
+    title:'🎰 주사위 카지노 (라스베가스 방식)', n:67, gate:67, min:2, max:5, fb:'dice', video:'https://www.youtube.com/watch?v=Bt2escpWj8Q',
     what:'주사위를 굴려 같은 눈끼리 카지노에 놓고, 카지노마다 주사위를 가장 많이 놓은 사람이 상금을 가져가는 게임이에요. 보드게임 「라스베가스」와 비슷한 방식의 학교판이에요.',
     info:'모둠 2~5명 · 디벗 1인 1대 · 4라운드',
     q:['어느 카지노에 주사위를 놓을지 어떻게 정했나요?','주사위 눈이 나올 가능성(확률)을 생각한 순간이 있었나요?'],
