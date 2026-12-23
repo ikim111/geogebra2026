@@ -48,6 +48,8 @@
   body.wide .wrap,body.wide #pgBar{max-width:1240px}
   .fbq label{display:block;font-weight:bold;margin:10px 0 4px;font-size:14.5px}.fbq textarea{width:100%;min-height:80px;border:1.5px solid #c5cae9;border-radius:10px;padding:8px 10px;font-size:15px;font-family:inherit}
   .gnext{text-align:right;margin-top:6px}
+.rsMore{margin-top:16px;border-top:1px dashed #bbb;padding-top:8px}.rsMore summary{cursor:pointer;color:#555;min-height:48px;display:flex;align-items:center}
+.rsAsk{margin-top:16px;border:2px solid #ef6c00;border-radius:12px;padding:10px 12px;background:#fff}.rsAsk b{color:#e65100}
 </style>
 <style id="gcss"></style>
 </head>
@@ -87,7 +89,7 @@ function setAuto(){ const a = BGP.assigned(+prof.number, TEAMS, SEATG); AUTO = a
 function followTeam(){
   if(!AUTO || AUTO === '0' || !gRoot) return;
   if(myGrp === AUTO) return;
-  if(!myGrp){ if(groups[AUTO] && groups[AUTO].phase && groups[AUTO].phase !== 'lobby') return; join(AUTO); return; }
+  if(!myGrp){ if(groups[AUTO] && groups[AUTO].phase && groups[AUTO].phase !== 'lobby' && !stale(groups[AUTO])) return; join(AUTO); return; }
   const g = groups[myGrp]; if(!g || g.phase !== 'lobby') return;
   gRoot.child(String(myGrp)).transaction(c=>{ if(!c || c.phase !== 'lobby' || !c.players) return c; delete c.players[ME]; return Object.keys(c.players).length ? c : null; }).then(()=> join(AUTO));
 }
@@ -144,7 +146,7 @@ function fakeRef(val){
     gRoot.on('value', s=>{
       groups = s.val() || {};
       myGrp = null;
-      Object.keys(groups).forEach(k=>{ if(groups[k] && groups[k].players && groups[k].players[ME]) myGrp = k; });
+      Object.keys(groups).forEach(k=>{ if(groups[k] && groups[k].players && groups[k].players[ME] && !stale(groups[k])) myGrp = k; });
       if(!FOLLOWED){ FOLLOWED = true; followTeam(); }
       render();
     });
@@ -216,7 +218,8 @@ function gamePage(pvRef, pv){
   if(!pv && ctl.st === 'pause') top = '<div class="win" style="background:#fff3e0;border-color:#ef6c00;color:#e65100">⏸ 선생님이 잠깐 멈췄어요. 화면을 보세요.</div>';
   if(g.phase === 'done') top += '<div class="win">🏆 '+E(g.players[g.winner].no)+'번 '+E(g.players[g.winner].name)+' 승리!</div>';
   $v.innerHTML = card(myGrp+'모둠', top+'<div id="game"></div>'+(g.log&&g.log.length?'<ul class="log">'+g.log.slice().reverse().map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'')
-     + (g.phase==='done' ? '<button class="b main" id="again">🔁 이 모둠으로 다시 하기</button>' : ''))
+     + (g.phase==='done' ? '<button class="b main" id="again">🔁 이 모둠으로 다시 하기</button>' : '')
+     + (g.phase==='play' && !pv ? restartBox(g) : ''))
      + goBtn('fb','✍️ 소감 쓰러 가기');
   const box = document.getElementById('game');
   const playing = g.phase === 'play' && (pv || ctlOn());
@@ -230,17 +233,52 @@ function gamePage(pvRef, pv){
   G.view(g, me, A);
   const ag = document.getElementById('again');
   if(ag) ag.onclick = ()=> BGP.tx(ref, g2=>{ if(g2.phase!=='done') return; g2.phase='lobby'; g2.log=[]; g2.s=null; g2.winner=null; return g2; });
+  const rs = document.getElementById('rsVote');
+  if(rs) rs.onclick = ()=> voteRestart(ref);
+}
+
+/* 🔄 우리 모둠 새로 시작(12-23 선생님 A안): 게임 중 판이 멈추거나 꼬였을 때, 모둠원 과반이 2분 안에 누르면
+   판을 보관함(archive)으로 옮기고 같은 모둠원으로 기다리는 화면부터 다시. 한 명이 장난으로 눌러도 판은 그대로. */
+const RS_WIN = 2*60000;
+function rsVotes(g){ const v = g.rv || {}, now = Date.now(); return (g.order||[]).filter(k=> v[k] && now - v[k] < RS_WIN); }
+function rsNeed(g){ return Math.floor((g.order||[]).length/2) + 1; }
+function restartBox(g){
+  if((g.order||[]).indexOf(ME) < 0) return '';
+  const vs = rsVotes(g), need = rsNeed(g), mine = vs.indexOf(ME) >= 0;
+  const who = vs.map(k=> E(g.players[k].no)+'번').join('·');
+  const btn = '<button class="b'+(vs.length && !mine ? ' main' : '')+'" id="rsVote">'+(mine ? '↶ 새로 시작 취소' : vs.length ? '🙋 나도 새로 시작에 동의' : '🔄 우리 모둠 새로 시작하기')+' ('+vs.length+'/'+need+')</button>';
+  if(vs.length) return '<div class="rsAsk"><b>🔄 '+who+'이(가) 판을 새로 시작하자고 해요 ('+vs.length+'/'+need+'명)</b><p class="hint">모둠원 '+need+'명이 2분 안에 누르면 지금 판은 보관되고 처음부터 다시 해요.</p>'+btn+'</div>';
+  return '<details class="rsMore"><summary>⋯ 더 보기</summary><p class="hint">판이 멈추거나 꼬였을 때만 써요. 모둠원 '+need+'명 이상이 2분 안에 눌러야 새로 시작해요(지금 판은 선생님 보관함에 남아요).</p>'+btn+'</details>';
+}
+function voteRestart(ref){
+  let arch = null;
+  BGP.tx(ref, g2=>{
+    arch = null;
+    if(!g2 || g2.phase !== 'play' || (g2.order||[]).indexOf(ME) < 0) return;
+    g2.rv = g2.rv || {};
+    if(g2.rv[ME] && Date.now() - g2.rv[ME] < RS_WIN){ g2.rv[ME] = null; return g2; }
+    g2.rv[ME] = Date.now();
+    const vs = rsVotes(g2);
+    if(vs.length < rsNeed(g2)){ BGP.addLog(g2, g2.players[ME].no+'번이 새로 시작에 동의 ('+vs.length+'/'+rsNeed(g2)+')'); return g2; }
+    arch = JSON.parse(JSON.stringify(g2));
+    g2.phase = 'lobby'; g2.s = null; g2.order = null; g2.turn = 0; g2.turns = 0; g2.winner = null; g2.rv = null; g2.startAt = null;
+    g2.log = ['🔄 모둠원 '+vs.length+'명이 동의해서 새로 시작해요 ('+vs.map(k=>g2.players[k].no+'번').join('·')+')'];
+    return g2;
+  }).then(r=>{ if(r && r.committed && arch) gRoot.parent.child('archive/'+Date.now()+'/'+myGrp).set(arch).catch(()=>{}); });
 }
 
 /* 선생님 ▶시작 없음(12-18): 목차 카드가 열려 있으면 바로 진행, 멈춤·끝만 막음 */
+/* 12-22: 시작한 지 50분 넘은 판(앞 시간에 남은 판)은 '게임 중'으로 막지 않고, 새로 들어오면 보관함으로 옮긴 뒤 새 판으로 */
+const STALE = 50*60000;
+function stale(g){ return !!g && g.phase && g.phase !== 'lobby' && (!g.startAt || Date.now() - g.startAt > STALE); }
 function ctlOn(){ return ctl.st !== 'pause' && ctl.st !== 'end'; }
 function lobbyPick(){
   let h = (AUTO === '0' ? '<p class="hint">👉 선생님 조편성에서 이번 게임은 <b>빠짐</b>으로 되어 있어요. 들어가야 하면 선생님께 말해요.</p>' : AUTO ? '<p class="hint">선생님 조편성으로 나는 <b>'+AUTO+'모둠</b>이에요. 자동으로 못 들어갔으면 직접 눌러요.</p>' : '')+'<p class="hint">우리 모둠 번호를 눌러 들어가요. 같은 모둠 친구들이 다 들어오면 시작해요.</p><div class="grps">';
   const NG = TEAMN || Math.max(BGP.MAX_GROUP, ...Object.keys(groups).map(Number).filter(n=>n>0));
   for(let i=1;i<=NG;i++){
     const g = groups[i], n = g && g.players ? Object.keys(g.players).length : 0;
-    const busy = g && g.phase && g.phase !== 'lobby';
-    h += '<button class="b'+(n?' main':'')+'" data-g="'+i+'"'+(busy||n>=G.max?' disabled':'')+'>'+i+'모둠<small>'+(busy?'게임 중':n+'/'+G.max+'명')+'</small></button>';
+    const old = stale(g), busy = g && g.phase && g.phase !== 'lobby' && !old;
+    h += '<button class="b'+(n?' main':'')+'" data-g="'+i+'"'+(busy||(!old && n>=G.max)?' disabled':'')+'>'+i+'모둠<small>'+(busy?'게임 중':old?'지난 판 · 새로 시작':n+'/'+G.max+'명')+'</small></button>';
   }
   h += '</div>';
   $v.innerHTML = card('👥 모둠 고르기', h);
@@ -248,27 +286,33 @@ function lobbyPick(){
 }
 
 function join(n){
+  let arch = null;
   gRoot.child(String(n)).transaction(cur=>{
+    arch = null;
+    if(stale(cur)){ arch = cur; cur = null; }   // 지난 판은 보관함으로 옮기고 새 판(12-22)
     const g = cur || { phase:'lobby', turn:0, players:{} };
     g.players = g.players || {};
     if(g.phase !== 'lobby' || Object.keys(g.players).length >= G.max) return; // 취소
     g.players[ME] = { no: prof.number, name: prof.name, at: Date.now() };
     return g;
-  });
+  }).then(r=>{ if(r && r.committed && arch) gRoot.parent.child('archive/'+Date.now()+'/'+n).set(arch).catch(()=>{}); });
 }
 
 function lobbyWait(ref, g){
   const ks = Object.keys(g.players||{}).sort((a,b)=> (+g.players[a].no||0)-(+g.players[b].no||0));
   const n = ks.length, run = ctlOn();
+  const inNos = ks.map(k=> +g.players[k].no), miss = Object.keys(ROSTER).map(Number).filter(x=> String(BGP.assigned(x, TEAMS, SEATG)) === String(myGrp) && inNos.indexOf(x) < 0).sort((a,b)=>a-b);
   let h = '<p>들어온 친구 '+n+'명 (게임은 '+G.min+'~'+G.max+'명)</p><ol>'+ks.map(k=>'<li>'+E(g.players[k].no)+'번 '+E(g.players[k].name)+'</li>').join('')+'</ol>';
   h += '<div style="margin-top:10px">';
   h += '<button class="b ok" id="go"'+(n>=G.min && run?'':' disabled')+'>▶ 게임 시작</button>';
   h += '<button class="b" id="out">모둠 나가기</button></div>';
   if(!run) h += '<p class="hint">⏸ 선생님이 잠깐 멈췄어요.</p>';
   else if(n < G.min) h += '<p class="hint">👉 '+G.min+'명 이상 모이면 시작할 수 있어요.</p>';
+  if(miss.length) h += '<p class="hint">⏳ 아직 안 온 모둠원: '+miss.join('·')+'번</p>';
   h += '<p class="hint">순서는 번호가 작은 사람부터예요.</p>';
   $v.innerHTML = card(myGrp+'모둠 — 친구 기다리는 중', h);
-  document.getElementById('go').onclick = ()=> BGP.tx(ref, g2=>{
+  /* 12-22 선생님 B안: 조편성 모둠원이 덜 모였으면 한 번 더 묻기(늦게 온 친구가 '게임 중'으로 막히지 않게) */
+  document.getElementById('go').onclick = ()=> (!miss.length || confirm(miss.join('·')+'번이 아직 안 들어왔어요. 시작하면 늦게 온 친구는 이 판에 못 들어와요. 그래도 시작할까요?')) && BGP.tx(ref, g2=>{
     if(g2.phase !== 'lobby') return;
     g2.order = Object.keys(g2.players).sort((a,b)=> (+g2.players[a].no||0)-(+g2.players[b].no||0));
     if(g2.order.length < G.min) return;
