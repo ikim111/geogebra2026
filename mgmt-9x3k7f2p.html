@@ -325,6 +325,13 @@ const SECTIONS = [
         {n:70, label:'🀄', title:'온라인 게임 · 수의 합 - 숫자 타일 잇기 (루미큐브 방식)', file:'tbgp-x7k2m9.html', q:'g=rummy', color:'#8d6e63'}
       ]}
   ]},
+  /* 🤖 2026-12-28 선생님 요청: AI 활용 수업 1부(만들기)·2부(따져 보기)를 목차에. 잠금은 다른 카드처럼 반별 units */
+  { chapter:'🤖 AI 활용 수업', groups:[
+      { title:'', items:[
+        {n:71, label:'🛠', title:'AI 활용 수업 1부 - 나에게 필요한 작은 도구 만들기', file:'tai-r7m3x9.html', color:'#7b1fa2'},
+        {n:72, label:'🔍', title:'AI 활용 수업 2부 - AI 제안 따져 보고 정하기', file:'tai-r7m3x9.html', color:'#7b1fa2'}
+      ]}
+  ]},
   /* 📊 2026-12-14 선생님 결정: 수행평가·점수 확인(노란) 카드를 목차 맨 아래 한곳에 모음(12/8의 '각 단원 자리' 결정을 바꿈). n·잠금은 그대로 */
   { chapter:'📊 2학기 수행평가', groups:[
       { title:'외심·내심', items:[
@@ -583,7 +590,7 @@ function toggleUnit(n, row, btn){
    반마다 Firebase rooms/{반}__access/fold2/{대단원키} (2026-10-13 기본값 바꾸며 fold → fold2로 새로 시작) = true(펼침)/false(접힘)에 저장한다.
    선생님(mgmt-9x3k7f2p.html)이 접고 펴면 그 반 학생 목차(student.html)도 실시간으로 똑같이 바뀐다.
    저장된 값이 없는 대단원은 기본값(TOC_DEFAULT_CLOSED)을 따른다. */
-const TOC_DEFAULT_CLOSED = ch => !ch.includes('확률') && !ch.includes('돌아보기');   // 📋 설문 묶음도 기본 펼침(12/14) // 기본값(2026-10-13): VIII. 확률 단원만 펼치고 나머지는 접기
+const TOC_DEFAULT_CLOSED = ch => !ch.includes('확률') && !ch.includes('돌아보기') && !ch.includes('AI 활용');   // 🤖 AI 수업도 기본 펼침(12/28)   // 📋 설문 묶음도 기본 펼침(12/14) // 기본값(2026-10-13): VIII. 확률 단원만 펼치고 나머지는 접기
 let tocFoldRemote = {};
 const foldKey = ch => sanitize(ch);
 function isChapterOpen(ch){ const k = foldKey(ch); return (k in tocFoldRemote) ? !!tocFoldRemote[k] : !TOC_DEFAULT_CLOSED(ch); }
