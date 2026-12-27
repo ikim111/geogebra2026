@@ -42,7 +42,7 @@ const BUILD = `${COMMON}
 - 300줄 안쪽으로, 실행했을 때 바로 움직이게 끝까지 완성해. 오류 없이 동작하는 것이 가장 중요해.
 - 앞의 HTML이 주어지면 그것을 바탕으로 학생이 말한 곳만 고치고, 나머지는 그대로 둔 전체 HTML을 다시 줘.
 - 폭력적·무서운·남을 놀리는 내용, 실제 사람 이름, 개인정보가 들어가는 것은 만들지 말고 다른 주제를 제안해.
-- 답 형식: 첫 줄에 "메모: (무엇을 만들었/고쳤는지 한 문장)" 다음 줄부터 \`\`\`html 코드 블록 하나.`;
+- 답 형식: 첫 줄에 "메모: (무엇을 만들었/고쳤는지 한 문장, 친구에게 말하듯)" 둘째 줄에 "질문: (더 좋게 만들려고 학생에게 묻고 싶은 것 딱 한 가지, 예: 자유 시간은 무슨 색으로 할까요?)" 다음 줄부터 \`\`\`html 코드 블록 하나.`;
 async function build(res, b, apiKey) {
   const t0 = Date.now();
   const message = S(b.message, 800), prev = S(b.prev, 40000);
@@ -60,9 +60,10 @@ async function build(res, b, apiKey) {
     const out = ((c && c.content && c.content.parts) || []).map(p => p.text || '').join('');
     const m = out.match(/```html\s*([\s\S]*?)```/i) || out.match(/(<!DOCTYPE html[\s\S]*<\/html>)/i);
     const note = ((out.match(/메모\s*:\s*(.+)/) || [])[1] || '').trim().slice(0, 200);
+    const ask = ((out.match(/질문\s*:\s*(.+)/) || [])[1] || '').trim().slice(0, 150);
     const why = (c && c.finishReason) || (data.promptFeedback && data.promptFeedback.blockReason) || '';
     if (!m) { res.status(200).json({ html: '', note: note || '이번엔 화면을 못 만들었어요. 조금 다르게 부탁해 볼까요?', why, usage: data.usageMetadata || null, ms: Date.now() - t0 }); return; }
-    res.status(200).json({ html: m[1].trim().slice(0, 60000), note, why, usage: data.usageMetadata || null, model: GEMINI_MODEL, ms: Date.now() - t0 });
+    res.status(200).json({ html: m[1].trim().slice(0, 60000), note, ask, why, usage: data.usageMetadata || null, model: GEMINI_MODEL, ms: Date.now() - t0 });
   } catch (e) { res.status(502).json({ error: 'AI 연결이 잠깐 안 돼요. 다시 부탁해 주세요.' }); }
 }
 
