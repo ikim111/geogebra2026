@@ -70,6 +70,10 @@
     </ol></details>
   <div id="tv" style="display:none;position:fixed;inset:0;background:#1a237e;color:#fff;z-index:50;padding:30px;overflow:auto;">
     <button class="plain" id="tvClose" style="float:right;">닫기</button><h2 style="margin-top:0;">⭐ 우리 반 가장 좋은 AI 질문</h2><div id="tvList" style="font-size:26px;"></div></div>
+  <div class="box" style="border-left-color:#2e7d32;">
+    <div class="row"><b id="pt">🔗 학생이 내보낸 도구</b> <span class="note">확인하고 [열기]를 눌러야 주소·QR로 누구나 볼 수 있어요. 학생이 고쳐서 다시 내면 다시 닫혀요. (만들기 화면: aimake.html)</span></div>
+    <div id="pubList"></div>
+  </div>
   <div class="box ai">
     <div class="row"><b id="lt">대화 기록</b> <span class="note" id="sum"></span></div>
     <div class="grid" id="grid"></div>
@@ -100,6 +104,7 @@ function selectClass(c){
   bestRef && bestRef.off(); bestRef = null;
   ctlRef.on('value', s => { ctl = def(s.val() || {}); listenBest(); paint(); });
   listenBest();
+  listenPub();
   stuRef = db.ref(`rooms/${cls}__aiclass/students`);
   stuRef.on('value', s => { stuData = s.val() || {}; paint(); });
 }
@@ -117,6 +122,26 @@ function paintBest(){
   $('bt').textContent = `⭐ 가장 좋은 AI 질문 · ${cls}반 ${bestL}차시 (${ks.length}개)`;
   $('bestT').innerHTML = ks.length ? ks.map(k => `<div class="msg a" style="max-width:100%;margin:6px 0;"><small>${k}번 · 👍 ${Object.keys(best[k].likes||{}).length}</small>${esc(best[k].t)}</div>`).join('') : '<div class="note">아직 없어요.</div>';
   $('tvList').innerHTML = ks.map((k,i) => `<div style="background:#fff;color:#222;border-radius:14px;padding:14px 18px;margin:12px 0;white-space:pre-wrap;"><b style="color:#f9a825;">👍 ${Object.keys(best[k].likes||{}).length}</b>&nbsp; ${esc(best[k].t)}</div>`).join('') || '아직 없어요.';
+}
+// 🔗 내보낸 도구(2026-12-27): rooms/{반}__aiclass/pub/{번호}={id,t,ts} → rooms/__aipub/{id}.on 을 교사가 켜고 끔
+let pubRef = null, pubMap = {}, pubOn = {}, pubOnRefs = [];
+function listenPub(){
+  if(pubRef) pubRef.off(); pubOnRefs.forEach(r => r.off()); pubOnRefs = []; pubOn = {};
+  pubRef = db.ref(`rooms/${cls}__aiclass/pub`);
+  pubRef.on('value', s => { const v = s.val() || {}; pubMap = Array.isArray(v) ? Object.assign({}, v) : v;
+    pubOnRefs.forEach(r => r.off()); pubOnRefs = [];
+    Object.keys(pubMap).forEach(n => { const p = pubMap[n]; if(!p || !p.id) return; const r = db.ref(`rooms/__aipub/${p.id}/on`); pubOnRefs.push(r); r.on('value', x => { pubOn[p.id] = !!x.val(); paintPub(); }); });
+    paintPub(); });
+}
+function paintPub(){
+  const ks = Object.keys(pubMap).filter(n => pubMap[n] && pubMap[n].id).sort((a,b) => +a - +b);
+  $('pt').textContent = `🔗 학생이 내보낸 도구 · ${cls}반 (${ks.length}개, 열림 ${ks.filter(n => pubOn[pubMap[n].id]).length})`;
+  $('pubList').innerHTML = ks.length ? ks.map(n => { const p = pubMap[n], on = pubOn[p.id];
+    return `<div class="row" style="border-bottom:1px solid #eee;padding:6px 0;"><b style="min-width:44px;">${n}번</b><span style="flex:1;">${esc(p.t||'')}</span>
+      <span style="color:${on?'#2e7d32':'#e65100'};font-weight:bold;font-size:13px;">${on?'✓ 열림':'⏳ 확인 전'}</span>
+      <a class="plain" href="aitool.html?k=${p.id}&preview=1" target="_blank" style="text-decoration:none;">👀 확인</a>
+      <button class="plain" data-pub="${p.id}" data-on="${on?1:0}">${on?'닫기':'열기'}</button></div>`; }).join('') : '<div class="note">아직 없어요.</div>';
+  document.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => db.ref(`rooms/__aipub/${b.dataset.pub}/on`).set(b.dataset.on !== '1'));
 }
 $('tvBtn').onclick = () => { $('tv').style.display = 'block'; };
 $('tvClose').onclick = () => { $('tv').style.display = 'none'; };

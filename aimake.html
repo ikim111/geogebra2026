@@ -105,7 +105,15 @@
   <div id="gm" class="note"></div>
   <h2 style="margin-top:24px;">우리 반 갤러리</h2><div style="font-size:13.5px;color:#666;">▶ 써 보기로 친구 도구를 써 보고 👍(한 사람 하나) — 친구 도구에 적은 건 저장 안 돼요</div>
   <div class="gal" id="galList"></div></div></div>
+<div class="sheet" id="pubSheet"><div class="box" style="max-width:640px;">
+  <div class="row"><h2 style="flex:1;">🔗 내 도구를 진짜 사이트로 내보내기</h2><button class="btn txt" id="pubClose">닫기</button></div>
+  <div style="font-size:13.5px;color:#666;">지금 보고 있는 판과 내가 적은 내용이 함께 나가요. 주소에는 반·번호가 안 나와요.<br><b style="color:#e65100;">선생님이 확인하고 열어 주면</b> 누구나 주소·QR로 열 수 있어요. 이름·연락처처럼 남이 보면 안 되는 건 적지 마세요.</div>
+  <div class="lab2">사이트 이름</div><input type="text" id="p_title" maxlength="30" placeholder="예: 나의 방학 24시간">
+  <div class="row" style="justify-content:flex-end;margin-top:16px;"><button class="btn main" id="pubSend">내보내기</button></div>
+  <div id="pubSt" class="note"></div><div id="pubOut" style="margin-top:16px;"></div></div></div>
 <div class="sheet" id="play"><div class="box"><div class="row"><b id="playT" style="flex:1;font-size:16px;"></b><button class="btn" id="playClose">닫기</button></div><iframe id="playF" sandbox="allow-scripts" title="친구 도구"></iframe></div></div>
+<script src="aisandbox.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
 const qs = new URLSearchParams(location.search);
@@ -121,11 +129,7 @@ const PII = [
 ];
 const IDEAS = ['⏰ 나의 방학 24시간', '💰 놀러 가기 예산 계산기', '📝 틀린 것만 다시 나오는 퀴즈', '🍅 공부 타이머'];
 const FIX = ['버튼이 안 눌려요, 고쳐 줘', '적은 내용이 남게 해 줘', '글자를 더 크게', '색을 더 예쁘게'];
-// 잠긴 칸: 바깥 접속 금지(CSP) + sandbox(allow-scripts만). store 다리로만 저장, 오류는 부모에게 알려 줌.
-const GUARD = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:">`
-  + `<script>window.__d=__DATA__;window.store={get:function(k){return window.__d[k]===undefined?null:JSON.parse(JSON.stringify(window.__d[k]));},set:function(k,v){window.__d[k]=v;parent.postMessage({aimakeSave:window.__d},'*');return v;}};window.onerror=function(m,s,l){parent.postMessage({aimakeErr:String(m).slice(0,160)+(l?' ('+l+'번째 줄)':'')},'*');};window.alert=window.confirm=window.prompt=function(){};<\/script>`;
-function wrapHtml(h, data){ h = String(h||''); const G = GUARD.replace('__DATA__', JSON.stringify(data||{}).replace(/</g,'\\u003c'));
-  return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + G) : G + h; }
+const wrapHtml = (h, d) => AISandbox.wrap(h, d);
 
 let db = null, me = null, vers = [], cur = -1, busy = false, lastErr = '', view = 'screen', gal = {}, sent = null, ctl = { mode:'general' };
 let toolData = {}, saveT = null, typing = null, waitT = null, draftMsg = '';
@@ -171,13 +175,13 @@ function shell(){
       <div id="log"></div><div id="tip" class="tip"></div><div class="chips" id="chips"></div>
       <div class="send"><textarea id="msg" rows="1" placeholder="AI에게 부탁하기"></textarea><button class="btn main" id="sendBtn">보내기</button></div></div>
     <div class="stage"><div class="bar"><div class="seg"><button data-view="screen">🖥 화면</button><button data-view="code">⌨️ 코드</button><button data-view="cmp">↔ 전후 비교</button></div>
-      <span style="flex:1;"></span><span id="cnt" style="font-size:12.5px;color:#666;"></span><button class="btn" id="galBtn">🖼 갤러리</button></div>
+      <span style="flex:1;"></span><span id="cnt" style="font-size:12.5px;color:#666;"></span><button class="btn" id="pubBtn">🔗 내 사이트로</button><button class="btn" id="galBtn">🖼 갤러리</button></div>
       <div id="errBox"></div><div class="view" id="view"></div><div class="tl" id="tl"></div></div></div>`;
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { if(typing) return; view = b.dataset.view; paintStage(); });
   $('sendBtn').onclick = () => send($('msg').value);
   $('msg').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send($('msg').value); } });
   $('msg').addEventListener('input', e => { draftMsg = e.target.value; e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
-  $('galBtn').onclick = openGal;
+  $('galBtn').onclick = openGal; $('pubBtn').onclick = openPub;
 }
 function paintLog(){
   const L = [`<div class="m a">안녕! 나는 코드를 짜 주는 AI야. 너에게 <b>진짜 필요한 도구</b>를 말해 주면 오른쪽에 바로 만들어 줄게.\n먼저 <b>한 줄로만</b> 부탁해 볼래?</div>`];
@@ -284,6 +288,46 @@ function paintGal(){
     if(mine && mine !== k) await db.ref(`${base()}/gal/${mine}/likes/${voter}`).remove();
     const r = db.ref(`${base()}/gal/${k}/likes/${voter}`); if(gal[k].likes && gal[k].likes[voter]) await r.remove(); else await r.set(1); });
 }
+
+// 🔗 내 사이트로 내보내기: rooms/__aipub/{무작위 id} = {t, h, d, on, ts} (반·번호 없음) · 내 쪽 기록 rooms/{반}__aiclass/pub/{번호} = {id, t, ts}
+let pub = null;
+function rid(){ const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(8)); r.forEach(x => s += a[x % a.length]); return s; }
+function pubUrl(id){ return location.origin + location.pathname.replace(/[^/]*$/, '') + 'aitool.html?k=' + id; }
+async function openPub(){
+  $('pubSheet').style.display = 'block'; $('pubSend').disabled = cur < 0; $('pubSt').textContent = cur < 0 ? '먼저 도구를 만들어 주세요.' : '';
+  if(!PREVIEW && !pub){ pub = (await db.ref(`${base()}/pub/${me.n}`).once('value')).val(); if(pub) db.ref(`rooms/__aipub/${pub.id}/on`).on('value', s => { pub.on = !!s.val(); paintPub(); }); }
+  if(pub && !$('p_title').value) $('p_title').value = pub.t || '';
+  paintPub();
+}
+function paintPub(){
+  const o = $('pubOut'); if(!o) return;
+  if(!pub){ o.innerHTML = ''; return; }
+  const u = pubUrl(pub.id);
+  o.innerHTML = `<div style="border:2px solid ${pub.on?'#2e7d32':'#e65100'};border-radius:12px;padding:12px;">
+    <b style="color:${pub.on?'#2e7d32':'#e65100'};">${pub.on ? '✓ 열려 있어요 — 누구나 볼 수 있어요' : '⏳ 선생님 확인을 기다리는 중 (열리면 여기가 초록으로 바뀌어요)'}</b>
+    <div style="font-size:15px;margin:8px 0;word-break:break-all;"><a href="${esc(u)}" target="_blank">${esc(u)}</a></div>
+    <div class="row" style="align-items:flex-start;"><div id="qr"></div><div style="font-size:13px;color:#666;flex:1;">휴대폰 카메라로 QR을 찍으면 바로 열려요.<br>도구를 고친 뒤 다시 내보내면 같은 주소로 바뀌고, 선생님이 다시 확인해요.<br>친구가 열어서 적은 건 저장되지 않아요.</div></div></div>`;
+  try{ new QRCode($('qr'), { text: u, width: 150, height: 150 }); }catch(e){ $('qr').textContent = 'QR을 못 만들었어요. 주소를 써 주세요.'; }
+}
+$('pubClose').onclick = () => { $('pubSheet').style.display = 'none'; };
+$('pubSend').onclick = async () => {
+  const t = $('p_title').value.trim(), st = $('pubSt');
+  if(cur < 0) return st.textContent = '먼저 도구를 만들어 주세요.';
+  if(!t) return st.textContent = '사이트 이름을 써 주세요.';
+  const chk = t + ' ' + JSON.stringify(toolData);
+  for(const [re, what] of PII) if(re.test(chk)) return st.textContent = `이름이나 도구에 ${what}처럼 보이는 내용이 있어요. 빼고 다시 내보내 주세요.`;
+  const id = (pub && pub.id) || rid();
+  const rec = { t: t.slice(0,30), h: vers[cur].html, d: toolData, on: false, ts: Date.now() };
+  if(PREVIEW){ pub = { id, t: rec.t, on: false }; st.textContent = '미리보기라 실제로는 저장 안 돼요.'; paintPub(); return; }
+  try{
+    await db.ref(`rooms/__aipub/${id}`).set(rec);
+    const first = !pub; pub = Object.assign(pub || {}, { id, t: rec.t, ts: rec.ts, on: false });
+    await db.ref(`${base()}/pub/${me.n}`).set({ id, t: rec.t, ts: rec.ts });
+    if(first) db.ref(`rooms/__aipub/${id}/on`).on('value', s => { pub.on = !!s.val(); paintPub(); });
+    st.textContent = '내보냈어요! 선생님이 확인하면 열려요.'; paintPub();
+  }catch(e){ st.textContent = '저장이 안 됐어요. 다시 눌러 주세요.'; }
+};
+
 $('playClose').onclick = () => { $('play').style.display = 'none'; $('playF').srcdoc = ''; };
 $('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
 (function init(){

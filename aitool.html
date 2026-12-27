@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🛠 학생이 AI와 만든 도구</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛠</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<!-- 🔗 내보낸 도구 보기(2026-12-27): aitool.html?k={id} → rooms/__aipub/{id} = {t, h, d, on, ts}. 선생님이 on=true로 열어 준 것만 보임(?preview=1은 교사 확인용, on 무시).
+     실행은 aisandbox.js 잠긴 칸. 학생이 적은 내용(d)을 함께 보여 주고, 보는 사람이 바꾼 건 저장하지 않음. 반·번호는 여기 없음. -->
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;color:#fff;}
+  .top{display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:14px;}
+  .top b{font-size:16px;flex:1;}
+  .top span{font-size:12px;opacity:.8;}
+  iframe{display:block;width:100%;height:calc(100vh - 44px);border:0;background:#fff;}
+  .msg{background:#fff;color:#333;max-width:520px;margin:48px auto;border-radius:14px;padding:24px;text-align:center;font-size:15px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="top"><b id="tt">🛠 불러오는 중…</b><span>🤖 중학생이 AI와 대화하며 만든 도구예요</span></div>
+<div id="main"></div>
+<script src="aisandbox.js"></script>
+<script>
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
+const qs = new URLSearchParams(location.search), K = (qs.get('k')||'').replace(/[^a-z0-9]/g,''), PV = qs.get('preview') === '1';
+const $ = id => document.getElementById(id);
+function say(t){ $('main').innerHTML = '<div class="msg">' + t + '</div>'; }
+(async function(){
+  if(!K) return say('주소가 잘못됐어요.');
+  try{
+    if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
+    firebase.database().ref('rooms/__aipub/' + K).on('value', s => {
+      const r = s.val();
+      if(!r || !r.h) return $('tt').textContent = '🛠 없는 도구', say('이 주소의 도구를 찾을 수 없어요.');
+      document.title = '🛠 ' + (r.t || '도구');
+      $('tt').textContent = '🛠 ' + (r.t || '도구') + (PV && !r.on ? ' (선생님 확인용 미리보기 — 아직 닫혀 있음)' : '');
+      if(!r.on && !PV) return say('⏳ 아직 열리지 않았어요.<br>선생님이 확인하면 열려요.');
+      $('main').innerHTML = '<iframe sandbox="allow-scripts" title="도구"></iframe>';
+      document.querySelector('iframe').srcdoc = AISandbox.wrap(r.h, r.d || {});
+    });
+  }catch(e){ say('연결이 안 돼요. 새로고침해 주세요.'); }
+})();
+</script>
+</body>
+</html>
