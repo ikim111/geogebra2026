@@ -20,6 +20,9 @@ const GENERAL = `${COMMON}
 - 학생이 요청 방식을 말하지 않았으면, 답하기 전에 "답이 필요해, 힌트가 필요해?"라고 한 번 물어봐.
 - 수학 풀이는 단계별로 쓰고, 중2 교과서 수준을 넘는 공식(순열·조합 기호 nPr, nCr 등)은 쓰지 마.`;
 
+// 🧪 자유 주제 모드(2026-12-27 선생님 '좋아', 2부 'AI를 시험한다' 활동이 되는지 재 보는 시험용 — 학생 화면엔 아직 없음)
+const FREE = COMMON.replace('너는 중학교 2학년 수학 수업에서 학생을 돕는 AI야.', '너는 중학생의 질문에 답하는 AI야. 게임·운동·연예·동네·역사 등 어떤 주제든 아는 대로 답해.');
+
 const TUTOR = `${COMMON}
 - 너는 소크라테스식 수학 튜터야. 절대 답이나 전체 풀이를 먼저 말하지 마.
 - 한 번에 질문 하나만 해. 질문은 학생이 이미 아는 것에서 시작해.
@@ -73,7 +76,7 @@ module.exports = async function aiClass(req, res, b) {
   if (b.mode === 'build') { if (!S(b.message)) { res.status(400).json({ error: '부탁이 비어 있어요.' }); return; } await build(res, b, apiKey); return; }
   const message = S(b.message, 1500);
   if (!message) { res.status(400).json({ error: '질문이 비어 있어요.' }); return; }
-  const mode = b.mode === 'tutor' ? 'tutor' : 'general';
+  const mode = b.mode === 'tutor' ? 'tutor' : b.mode === 'free' ? 'free' : 'general';
   const history = (Array.isArray(b.history) ? b.history : []).slice(-20)
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content)
     .map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: S(m.content, 2000) }] }));
@@ -83,7 +86,7 @@ module.exports = async function aiClass(req, res, b) {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: mode === 'tutor' ? TUTOR : GENERAL }] },
+        systemInstruction: { parts: [{ text: mode === 'tutor' ? TUTOR : mode === 'free' ? FREE : GENERAL }] },
         contents,
         generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
         safetySettings: ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT']
