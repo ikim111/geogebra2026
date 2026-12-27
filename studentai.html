@@ -10,7 +10,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <!-- 🤖 AI 활용 수업(2026-12-16, 기말 후 3차시). 교사 화면: tai-r7m3x9.html, 서버: api/chat-help.js action:'aiclass' → api/_ai-class.js (Gemini)
      반·번호만 받는다(이름 없음). 기록: rooms/{반}__aiclass/students/{번호}/l{차시}/{push} = {r:'u'|'a', t, ts, m}
-     설정: rooms/{반}__aiclass/control = {mode:'off'|'general'|'tutor', lesson:1|2|3, limit:30} (없으면 일반·1차시·30) -->
+     설정: rooms/{반}__aiclass/control = {mode:'off'|'general'|'tutor', lesson:1|2 (2026-12-27 2차시안), limit:30}, 1차시 결과물 rooms/{반}__aiclass/make/{번호} (없으면 일반·1차시·30) -->
 <style>
   *{box-sizing:border-box;}
   html,body{height:100%;}
@@ -63,6 +63,24 @@
   .pvmode{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13.5px;}
   .pvmode button{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;padding:4px 12px;min-height:36px;font-family:inherit;cursor:pointer;font-size:13.5px;}
   .pvmode button.sel{background:#1565c0;color:#fff;}
+  .steps{margin:6px 0 0;padding-left:22px;}
+  .kinds{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center;font-size:13.5px;}
+  .kinds button,.gi button{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:16px;padding:4px 12px;min-height:40px;font-family:inherit;cursor:pointer;font-size:14px;font-weight:bold;}
+  .kinds button.sel,.gi button.on{background:#1565c0;color:#fff;}
+  .mk textarea,.gal textarea{width:100%;flex:none;min-height:40px;font-size:14.5px;}
+  .mk textarea.big{min-height:110px;}
+  .lab{font-weight:bold;font-size:14px;margin:8px 0 4px;}
+  .sub{font-size:12.5px;color:#666;font-weight:normal;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .poe{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .poe span{display:block;font-size:12.5px;font-weight:bold;color:#7b1fa2;}
+  @media(max-width:520px){.two,.poe{grid-template-columns:1fr;}}
+  .btn.ok{border-color:#2e7d32;background:#2e7d32;}
+  span.ok{color:#2e7d32;font-size:13.5px;font-weight:bold;}
+  .gi{border:1px solid #e0e3f0;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14.5px;}
+  .gk{font-size:12.5px;color:#666;}
+  .go{white-space:pre-wrap;max-height:220px;overflow-y:auto;margin:4px 0;}
+  .g2{display:flex;flex-direction:column;font-size:13.5px;color:#444;border-top:1px dashed #e0e3f0;padding-top:4px;margin-bottom:6px;}
 </style>
 </head>
 <body>
@@ -78,30 +96,29 @@ const KEY = 'ggb_aiclass_v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-// 차시별 안내(원본: AI활용수업/활동지·AI설정-초안_v2.md)
+// 차시별 안내 — 2026-12-27 설계 v8(2차시안)으로 바꿈. 예전 3차시 안내·단계별 문제 6개는 뺌(원본: AI활용수업/2-4단계-수업설계_v8.md)
 const LESSON = {
-  1: { title:'1차시 · AI에게 제대로 부탁하기', html:`<b class="t">💡 AI는 나 대신 생각해 주는 게 아니라, 내가 더 잘 생각하게 돕는 도구</b>
-    좋은 질문의 세 가지: <b>① 문제</b>(빠짐없이) <b>② 내가 한 데까지</b>(어디서 막혔는지) <b>③ 원하는 도움</b>(답? 힌트? 개념? 검산?)
-    <ul><li>활동지의 나쁜 질문을 고쳐서 물어보고, 나쁜 질문일 때와 비교하기</li><li>수학 밖 미션: "방학 2주 공부 계획"을 세 가지를 넣어 부탁하기</li></ul>` },
-  2: { title:'2차시 · AI가 나에게 질문하게 하기', html:`<b class="t">🧑‍🏫 오늘 AI는 튜터예요 — 답 대신 질문을 해요</b>
-    막히면 <b>"힌트"</b>라고 써 보세요. AI가 한 질문 수·힌트 수를 활동지에 세어 두세요.
-    <ul><li>문제 1·2를 AI 튜터와 풀기 → 마지막 답은 누가 말했나?</li><li>삶 연결: "내가 진짜 좋아하는 게 뭔지 찾을 수 있게, 나한테 질문을 5개 해 줘."</li></ul>` },
-  3: { title:'3차시 · AI 답, 내 것으로 만들기', html:`<b class="t">🔍 AI 답을 그대로 믿지 말고, 내 방법으로 확인하기</b>
-    <ul><li>확인하기: 주사위 2개, 두 눈의 수의 차가 2 이상일 확률 → AI 답을 6×6 표로 확인</li><li>설명하기 · 조건 빼고 물어보기: 활동지 순서대로</li><li>막힌 곳은 "답은 말하지 말고 질문으로 도와줘"라고 다시 물어보기</li></ul>` }
+  1: { title:'1차시 · AI로 만들어 보기', html:`<b class="t">🛠 무엇을 AI에게 맡기고, 무엇을 내가 할까? — 오늘은 만드는 사람으로</b>
+    <ol class="steps"><li><b>먼저 짧게 시켜 보기</b> — 한 줄로 부탁 → 내가 원한 게 나왔나?</li>
+    <li><b>제대로 부탁하기</b> — 무엇을 만들지 · 어떻게 되면 좋은지 · 안 되면/고칠 점</li>
+    <li><b>고쳐 달라기</b> — 왜 고치는지 한 마디 붙여서</li>
+    <li><b>AI 답 확인하기</b> — 아래 칸에 예측 → 물어보기 → 확인 → 설명</li></ol>
+    <div class="kinds">만들 것(하나): ${['🎲 퀴즈·게임 설명서','📣 우리 반 홍보 글','✍️ 시·노랫말','💡 자유 주제'].map(k=>`<button data-kind="${k}">${k}</button>`).join('')}</div>` },
+  2: { title:'2차시 · AI, 앞으로 이렇게 쓸래요', html:`<b class="t">🧭 어디까지가 도움이고, 어디부터가 대신일까?</b>
+    <ol class="steps"><li><b>짝과 나눠 풀기</b> — 한 명은 💬 일반 모드, 한 명은 🧑‍🏫 튜터 모드로 <b>문제 A</b>를 AI와 함께</li>
+    <li><b>AI 없이 풀기</b> — 아래 <b>문제 B</b>를 혼자 풀고 답 쓰기</li>
+    <li><b>비교</b> — 누가 B를 더 잘 풀었나? 왜 그랬을까?</li>
+    <li><b>장면 카드</b>를 보고 행동 고르기 → <b>나의 AI 사용 약속</b> 3줄</li></ol>
+    <div class="prob"><b>문제 A (AI와 함께)</b> 남학생 4명, 여학생 3명 중에서 대표 2명을 뽑을 때, 여학생이 적어도 1명 포함되는 경우의 수는?</div>
+    <div class="kinds">내 모드: <button data-mymode="general">💬 일반</button><button data-mymode="tutor">🧑‍🏫 튜터</button></div>` }
 };
-// 더 해 보기(빨리 끝난 학생) — 2026-12-16 선생님 승인
+const LESSONS = [1,2];
+// 더 해 보기(빨리 끝난 학생)
 const MORE = {
-  1: ['같은 문제를 "답만" / "힌트 하나만" / "내 풀이 검산" 세 가지로 부탁해 보고, 가장 도움이 된 방법 고르기', '내가 좋아하는 것(운동·게임·요리·음악 등) 하나로 세 가지를 넣은 질문 만들어 물어보기', 'AI 답에서 내 상황에 안 맞는 부분을 찾아 "이 부분은 나랑 안 맞아. ~하게 바꿔 줘"라고 다시 부탁하기'],
-  2: ['아래 단계별 문제에서 한 단계 위 문제에 도전하기', '내가 만든 문제를 AI 튜터에게 보여 주고 "이 문제로 나에게 질문해 줘"라고 하기', 'AI가 한 질문 중 가장 좋은 것에 ⭐ 눌러 우리 반 모음에 내기'],
-  3: ['AI에게 "네 답을 다른 방법으로 한 번 더 확인해 줘"라고 하고, 두 방법 비교하기', '내가 문제를 하나 만들어 AI에게 풀게 하고, 내가 채점하기', '짝과 같은 질문을 하고 AI 답이 어떻게 다른지 찾아보기']
+  1: ['같은 부탁을 "초등학생용" / "선생님용"처럼 대상만 바꿔 보고 무엇이 달라지는지 보기', 'AI에게 "내 결과물에서 고칠 점 3가지를 말해 줘"라고 하고, 그중 하나만 골라 내가 직접 고치기', '친구 결과물을 보고 "이건 사람이 정한 것 같다" 싶은 곳 찾기'],
+  2: ['튜터 모드에게 "내가 만든 문제로 나에게 질문해 줘"라고 하기', 'AI가 한 질문 중 가장 좋은 것에 ⭐ 눌러 우리 반 모음에 내기', '짝과 같은 질문을 하고 AI 답이 어떻게 다른지 찾아보기']
 };
-// 2차시 단계별 문제(중2 경우의 수·확률 범위, 정답은 교사 화면에만)
-const PROBS = {
-  '쉬움': ['동전 2개와 주사위 1개를 동시에 던질 때, 일어나는 모든 경우의 수는?', '1부터 10까지의 수가 하나씩 적힌 카드 10장 중 한 장을 뽑을 때, 3의 배수 또는 5의 배수가 나오는 경우의 수는?'],
-  '보통': ['A, B, C, D, E 5명을 한 줄로 세울 때, A와 B 사이에 정확히 1명이 서는 경우의 수는?', '남학생 4명, 여학생 3명 중에서 대표 2명을 뽑을 때, 여학생이 적어도 1명 포함되는 경우의 수는?'],
-  '도전': ['0, 1, 2, 3, 4가 하나씩 적힌 카드 5장 중 2장을 뽑아 두 자리 정수를 만들 때, 짝수의 개수는?', '서로 다른 주사위 2개를 던질 때, 나온 두 눈의 수의 곱이 짝수일 확률은?']
-};
-let lvSel = '보통', best = {};
+let best = {}, make = {}, prom = {}, my2 = {}, myMode = '', myKind = '', draft = { out:'', mine:'', ai:'', p:'', o:'', v:'', e:'' };
 const QUICK = {
   general: ['답은 말하지 말고 힌트 하나만 줘', '내 풀이가 맞는지 검산해 줘', '이 개념을 쉬운 예로 설명해 줘'],
   tutor: ['힌트', '잘 모르겠어', '내 답은 ___이야']
@@ -147,24 +164,28 @@ function alertBox(t){ const w = document.querySelector('#wrap .in'); let d = $('
 async function start(){
   $('who').textContent = PREVIEW ? '미리보기' : `${me.c}반 ${me.n}번`;
   $('outBtn').style.display = PREVIEW ? 'none' : '';
-  if(PREVIEW){ ctl = { mode: qs.get('mode')==='tutor'?'tutor':'general', lesson: +qs.get('l')||1, limit: 30 }; render(); return; }
+  if(PREVIEW){ ctl = { mode: qs.get('mode')==='tutor'?'tutor':'general', lesson: LESSONS.includes(+qs.get('l')) ? +qs.get('l') : 1, limit: 30 }; render(); return; }
   try{
     const d = await getDB();
     ctlRef = d.ref(`rooms/${me.c}__aiclass/control`);
     ctlRef.on('value', s => {
       const v = s.val() || {};
-      const nc = { mode: ['off','general','tutor'].includes(v.mode) ? v.mode : 'general', lesson: [1,2,3].includes(+v.lesson) ? +v.lesson : 1, limit: +v.limit > 0 ? +v.limit : 30 };
+      const nc = { mode: ['off','general','tutor'].includes(v.mode) ? v.mode : 'general', lesson: LESSONS.includes(+v.lesson) ? +v.lesson : 1, limit: +v.limit > 0 ? +v.limit : 30 };
       const changed = !logRef || nc.lesson !== ctl.lesson;
       ctl = nc;
       if(changed) listenLog(); else render();
     });
   }catch(e){ $('wrap').innerHTML = '<div class="card"><div class="in">연결이 안 돼요. 새로 고침 해 주세요.</div></div>'; }
 }
-let bestListen = null;
+let bestListen = null, promListen = null;
 function listenLog(){
   if(logRef) logRef.off();
   if(bestListen) bestListen.off();
-  bestListen = bestRef(); bestListen.on('value', s => { const v = s.val() || {}; best = Array.isArray(v) ? Object.assign({}, v) : v; paintBest(); render(); });
+  if(promListen){ promListen.off(); promListen = null; }
+  if(ctl.lesson===2 && !PREVIEW){ promListen = promRef(); promListen.on('value', s => { const v = s.val()||{}; keepL2(); prom = Array.isArray(v)?Object.assign({},v):v; render(); });
+    db.ref(`rooms/${me.c}__aiclass/l2/${me.n}`).once('value', s => { const v = s.val()||{}; my2 = v; if(v.mode) myMode = v.mode; ['solo','cmp'].forEach(k => { if(v[k] && !d2[k]) d2[k] = v[k]; }); render(); }); }
+  bestListen = ctl.lesson===1 ? makeRef() : bestRef();
+  bestListen.on('value', s => { const v = s.val() || {}; const o = Array.isArray(v) ? Object.assign({}, v) : v; if(ctl.lesson===1){ keepDraft(); make = o; } else best = o; render(); });
   logRef = db.ref(`rooms/${me.c}__aiclass/students/${me.n}/l${ctl.lesson}`);
   logRef.on('value', s => { const v = s.val() || {}; msgs = Object.keys(v).sort().map(k => v[k]).filter(m => m && m.t && (m.r==='u'||m.r==='a')); render(); });
 }
@@ -172,42 +193,42 @@ function listenLog(){
 function usedCount(){ return msgs.filter(m => m.r === 'u').length; }
 
 function render(){
+  if(ctl.lesson===1) keepDraft(); else keepL2();
   const L = LESSON[ctl.lesson];
   const off = ctl.mode === 'off';
   const left = Math.max(0, ctl.limit - usedCount());
-  const modeTxt = ctl.mode === 'tutor' ? '🧑‍🏫 튜터 모드' : '💬 일반 모드';
+  const curMode = ctl.lesson===2 && myMode ? myMode : ctl.mode;
+  const modeTxt = curMode === 'tutor' ? '🧑‍🏫 튜터 모드' : '💬 일반 모드';
   const pvCtl = PREVIEW ? `<div class="pvmode">모드: <button data-m="general" class="${ctl.mode==='general'?'sel':''}">일반</button><button data-m="tutor" class="${ctl.mode==='tutor'?'sel':''}">튜터</button>
-     &nbsp;차시: ${[1,2,3].map(i=>`<button data-l="${i}" class="${ctl.lesson===i?'sel':''}">${i}</button>`).join('')}</div>` : '';
+     &nbsp;차시: ${LESSONS.map(i=>`<button data-l="${i}" class="${ctl.lesson===i?'sel':''}">${i}</button>`).join('')}</div>` : '';
   const keep = $('inp') ? $('inp').value : '';
   $('wrap').innerHTML = `<div class="card"><div class="band"></div><div class="in mission">
       <div class="row" style="justify-content:space-between;"><b>${L.title}</b>${off?'':`<span class="mode">${modeTxt}</span>`}</div>
       ${L.html}
-      ${ctl.lesson===2 ? `<div class="probs"><b>📝 단계별 문제</b> <span style="font-size:13px;color:#666;">쉬운 것부터, 끝나면 다음 단계로</span>
-        <div class="lv">${Object.keys(PROBS).map(k=>`<button data-lv="${k}" class="${lvSel===k?'sel':''}">${k}</button>`).join('')}</div>
-        ${PROBS[lvSel].map((p,i)=>`<div class="prob">${i+1}. ${esc(p)}<br><button data-p="${esc(p)}">이 문제로 시작하기</button></div>`).join('')}</div>` : ''}
       <details class="more"><summary>➕ 다 했으면, 더 해 보기</summary><ul>${MORE[ctl.lesson].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
       <div class="warn">⚠ 이름·학교·전화번호·사는 곳은 적지 마세요.</div>${pvCtl}</div></div>
     <div class="card chat"><div class="log" id="log"></div>
       ${off ? '<div class="cnt" style="text-align:center;font-size:14px;">🔒 지금은 AI 대화가 닫혀 있어요. 선생님이 열면 쓸 수 있어요.</div>' : `
-      <div class="quick">${QUICK[ctl.mode].map(q=>`<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="quick">${QUICK[curMode].map(q=>`<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
       <div class="inbar"><textarea id="inp" placeholder="AI에게 물어볼 내용을 써 보세요"></textarea><button class="btn main" id="sendBtn">보내기</button></div>
       <div class="cnt">남은 질문 ${left} / ${ctl.limit}${PREVIEW?' (미리보기: 저장 안 됨)':''}</div>`}
     </div>
-    <div class="card best"><div class="band"></div><div class="in"><b>⭐ 우리 반 '가장 좋은 AI 질문' 모음</b>
+    ${ctl.lesson===1 ? makeCards() : l2Cards() + `<div class="card best"><div class="band"></div><div class="in"><b>⭐ 우리 반 '가장 좋은 AI 질문' 모음</b>
       <div style="font-size:13px;color:#666;">AI 답 아래 ⭐를 눌러 하나를 낼 수 있어요(바꾸면 새로 낸 것만 남아요). 좋은 질문에 👍(한 사람 하나)</div>
-      <div id="bestList"></div></div></div>`;
-  paintBest();
+      <div id="bestList"></div></div></div>`}`;
+  if(ctl.lesson===1){ paintMake(); bindMake(); } else { paintBest(); paintProm(); bindL2(); }
   const log = $('log');
-  if(!msgs.length) log.innerHTML = `<div class="msg sys">${ctl.mode==='tutor' ? '풀고 싶은 문제를 그대로 써 보세요. AI가 답 대신 질문으로 도와줘요.' : '좋은 질문의 세 가지(문제 · 내가 한 데까지 · 원하는 도움)를 넣어 물어보세요.'}</div>`;
-  else log.innerHTML = msgs.map((m,i) => `<div class="msg ${m.r==='u'?'u':'a'}">${esc(m.t)}${m.r==='a' && !off ? `<button class="star ${myBest()===m.t?'on':''}" data-i="${i}">⭐ ${myBest()===m.t?'우리 반 모음에 냈어요':'가장 좋은 AI 질문으로 내기'}</button>` : ''}</div>`).join('');
+  if(!msgs.length) log.innerHTML = `<div class="msg sys">${curMode==='tutor' ? '풀고 싶은 문제를 그대로 써 보세요. AI가 답 대신 질문으로 도와줘요.' : (ctl.lesson===1 ? '먼저 한 줄로 짧게 시켜 보세요. 예: "게임 만들어 줘"' : '좋은 질문의 세 가지(문제 · 내가 한 데까지 · 원하는 도움)를 넣어 물어보세요.')}</div>`;
+  else log.innerHTML = msgs.map((m,i) => `<div class="msg ${m.r==='u'?'u':'a'}">${esc(m.t)}${m.r==='a' && !off ? (ctl.lesson===1 ? `<button class="star" data-put="${i}">📌 이 답을 내 결과물 칸에 담기</button>` : `<button class="star ${myBest()===m.t?'on':''}" data-i="${i}">⭐ ${myBest()===m.t?'우리 반 모음에 냈어요':'가장 좋은 AI 질문으로 내기'}</button>`) : ''}</div>`).join('');
   if(busy) log.insertAdjacentHTML('beforeend', '<div class="msg a">생각하는 중…</div>');
   log.scrollTop = log.scrollHeight;
   if(PREVIEW){
     document.querySelectorAll('.pvmode [data-m]').forEach(b => b.onclick = () => { ctl.mode = b.dataset.m; msgs = []; render(); });
-    document.querySelectorAll('.pvmode [data-l]').forEach(b => b.onclick = () => { ctl.lesson = +b.dataset.l; ctl.mode = ctl.lesson===2?'tutor':'general'; msgs = []; best = {}; render(); });
+    document.querySelectorAll('.pvmode [data-l]').forEach(b => b.onclick = () => { ctl.lesson = +b.dataset.l; ctl.mode = 'general'; msgs = []; best = {}; make = {}; prom = {}; my2 = {}; myMode = ''; render(); });
   }
-  document.querySelectorAll('.lv [data-lv]').forEach(b => b.onclick = () => { lvSel = b.dataset.lv; render(); });
-  document.querySelectorAll('.prob [data-p]').forEach(b => b.onclick = () => { const inp = $('inp'); if(inp){ inp.value = b.dataset.p; inp.focus(); } });
+  document.querySelectorAll('.kinds [data-mymode]').forEach(b => { b.classList.toggle('sel', b.dataset.mymode===myMode); b.onclick = () => { myMode = b.dataset.mymode; if(!PREVIEW) db.ref(`rooms/${me.c}__aiclass/l2/${me.n}/mode`).set(myMode); render(); }; });
+  document.querySelectorAll('.kinds [data-kind]').forEach(b => { b.classList.toggle('sel', b.dataset.kind===myKind); b.onclick = () => { myKind = b.dataset.kind; render(); }; });
+  document.querySelectorAll('.star[data-put]').forEach(b => b.onclick = () => { const o = $('mk_out'); if(!o) return; o.value = msgs[+b.dataset.put].t; draft.out = o.value; o.scrollIntoView({behavior:'smooth', block:'center'}); });
   document.querySelectorAll('.star[data-i]').forEach(b => b.onclick = () => pickBest(msgs[+b.dataset.i].t));
   if(off) return;
   const inp = $('inp'); inp.value = keep;
@@ -241,6 +262,109 @@ function paintBest(){
   el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => like(b.dataset.k));
 }
 
+
+// ── 1차시 결과물·갤러리 (2026-12-27) rooms/{반}__aiclass/make/{번호} = {kind,out,mine,ai,p,o,v,e,ts,likes}
+function makeRef(){ return db.ref(`rooms/${me.c}__aiclass/make`); }
+function myNo(){ return PREVIEW ? '0' : me.n; }
+function keepDraft(){ ['out','mine','ai','p','o','v','e'].forEach(k => { const el = $('mk_'+k); if(el) draft[k] = el.value; }); }
+function makeCards(){
+  const sent = make[myNo()];
+  const f = (k, ph, rows) => `<textarea id="mk_${k}" rows="${rows||2}" placeholder="${ph}">${esc(draft[k]||'')}</textarea>`;
+  return `<div class="card mk"><div class="band"></div><div class="in"><b>📌 내 결과물</b> <span class="sub">${myKind ? esc(myKind) : '위에서 만들 것을 골라 주세요'}</span>
+      <div class="lab">결과물 <span class="sub">— AI 답 아래 📌를 누르면 담겨요. 내가 고쳐도 돼요</span></div>${f('out','AI와 만든 결과물',5).replace('id="mk_out"','id="mk_out" class="big"')}
+      <div class="two"><div><div class="lab">✋ 내가 정한 것</div>${f('mine','예: 주제, 규칙, 고칠 곳')}</div><div><div class="lab">🤖 AI가 한 것</div>${f('ai','예: 문장 다듬기, 예시 만들기')}</div></div>
+      <div class="lab" style="margin-top:10px;">🔍 AI 답 확인하기</div>
+      <div class="poe"><div><span>1 예측</span>${f('p','AI가 이 질문을 맞힐까? 왜?',1)}</div><div><span>2 물어보기</span>${f('o','무엇을 물었고 AI는 뭐라고 했나?',1)}</div>
+      <div><span>3 확인</span>${f('v','교과서·계산·다른 자료로 확인한 결과',1)}</div><div><span>4 설명</span>${f('e','그래서 AI 답을 믿었나, 의심했나? 왜?',1)}</div></div>
+      <div class="row" style="justify-content:flex-end;margin-top:10px;">${sent ? '<span class="ok">✓ 냈어요 — 고쳐서 다시 내도 돼요</span>' : ''}<button class="btn main ok" id="mkSend">갤러리에 내기</button></div>
+      <div id="mkMsg" class="warn" style="display:none;"></div></div></div>
+    <div class="card gal"><div class="band"></div><div class="in"><b>🖼 우리 반 갤러리</b> <span class="sub">친구 결과물에 👍(한 사람 하나) · 번호·이름은 안 보여요</span><div id="galList"></div></div></div>`;
+}
+function bindMake(){
+  const b = $('mkSend'); if(!b) return;
+  b.onclick = async () => {
+    keepDraft();
+    const m = $('mkMsg'); const say = t => { m.textContent = t; m.style.display = ''; };
+    if(!myKind) return say('위에서 만들 것을 먼저 골라 주세요.');
+    if(draft.out.trim().length < 10) return say('결과물을 칸에 담아 주세요.');
+    if(!draft.mine.trim() || !draft.ai.trim()) return say('"내가 정한 것"과 "AI가 한 것"을 한 줄씩 써 주세요.');
+    const all = ['out','mine','ai','p','o','v','e'].map(k => draft[k]).join(' ');
+    for(const [re, what] of PII) if(re.test(all)) return say(`${what}처럼 보이는 내용이 있어요. 빼고 다시 내 주세요.`);
+    const rec = { kind: myKind, ts: Date.now() }; ['out','mine','ai','p','o','v','e'].forEach(k => rec[k] = draft[k].trim().slice(0, k==='out'?4000:400));
+    if(PREVIEW){ make['0'] = Object.assign({ likes:(make['0']||{}).likes||{} }, rec); render(); return; }
+    const old = make[myNo()]; if(old && old.likes) rec.likes = old.likes;
+    await makeRef().child(myNo()).set(rec);
+  };
+}
+function paintMake(){
+  const el = $('galList'); if(!el) return;
+  const voter = myNo();
+  const ks = Object.keys(make).filter(k => make[k] && make[k].out).sort((a,b) => (make[b].ts||0) - (make[a].ts||0));
+  el.innerHTML = ks.length ? ks.map(k => { const r = make[k], n = Object.keys(r.likes||{}).length, on = r.likes && r.likes[voter];
+    return `<div class="gi"><div class="gk">${esc(r.kind||'')}${k===voter?' · 내 것':''}</div><div class="go">${esc(r.out)}</div>
+      <div class="g2"><span>✋ ${esc(r.mine||'')}</span><span>🤖 ${esc(r.ai||'')}</span></div>
+      ${k===voter ? '' : `<button data-lk="${k}" class="${on?'on':''}">👍 ${n}</button>`}</div>`; }).join('') : '<div class="sub" style="margin-top:6px;">아직 낸 결과물이 없어요.</div>';
+  el.querySelectorAll('[data-lk]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.lk;
+    if(PREVIEW){ const L = make[k].likes = make[k].likes || {}; L[voter] ? delete L[voter] : (L[voter] = 1); paintMake(); return; }
+    const mine = Object.keys(make).find(x => make[x] && make[x].likes && make[x].likes[voter]);
+    if(mine && mine !== k) await makeRef().child(mine + '/likes/' + voter).remove();
+    const r = makeRef().child(k + '/likes/' + voter);
+    if(make[k].likes && make[k].likes[voter]) await r.remove(); else await r.set(1);
+  });
+}
+
+// ── 2차시 비교·약속 (2026-12-27) rooms/{반}__aiclass/l2/{번호} = {mode,solo,cmp,ts} · promise/{번호} = {a,b,c,ts,likes}
+const d2 = { solo:'', cmp:'', a:'', b:'', c:'' };
+function promRef(){ return db.ref(`rooms/${me.c}__aiclass/promise`); }
+function keepL2(){ ['solo','cmp','a','b','c'].forEach(k => { const el = $('l2_'+k); if(el) d2[k] = el.value; }); }
+function l2Cards(){
+  const mineP = prom[myNo()];
+  if(mineP && !d2.a && !d2.b && !d2.c){ d2.a = mineP.a||''; d2.b = mineP.b||''; d2.c = mineP.c||''; }
+  const f = (k, ph, rows) => `<textarea id="l2_${k}" rows="${rows||1}" placeholder="${ph}">${esc(d2[k]||'')}</textarea>`;
+  return `<div class="card mk"><div class="band"></div><div class="in"><b>✏️ 문제 B — AI 없이 혼자</b>
+      <div class="prob" style="margin-top:6px;">남학생 5명, 여학생 2명 중에서 대표 2명을 뽑을 때, 여학생이 적어도 1명 포함되는 경우의 수는?</div>
+      <div class="lab">내 풀이와 답</div>${f('solo','풀이와 답을 써 보세요',3)}
+      <div class="lab">짝과 비교 — 누가 B를 더 잘 풀었나? 왜?</div>${f('cmp','예: 튜터 모드로 푼 짝이 더 잘 풀었다. 왜냐하면…',2)}
+      <div class="row" style="justify-content:flex-end;margin-top:8px;">${my2.ts ? '<span class="ok">✓ 냈어요</span>' : ''}<button class="btn main ok" id="l2Send">내기</button></div>
+      <div id="l2Msg" class="warn" style="display:none;"></div></div></div>
+    <div class="card mk"><div class="band"></div><div class="in"><b>🤝 나의 AI 사용 약속</b> <span class="sub">"~할 때 ~하겠다" 꼴로, 장면 카드에서 고른 행동을 써도 좋아요</span>
+      <div class="lab">📚 공부할 때</div>${f('a','예: 수학 문제가 막힐 때 답 말고 힌트 하나만 달라고 하겠다')}
+      <div class="lab">🔍 AI 답을 볼 때</div>${f('b','예: 숫자·사실이 나오면 교과서나 계산으로 한 번 확인하겠다')}
+      <div class="lab">🔒 내 정보·계정</div>${f('c','예: AI가 무언가 보내려 할 때 내가 읽고 직접 누르겠다')}
+      <div class="row" style="justify-content:flex-end;margin-top:8px;">${mineP ? '<span class="ok">✓ 냈어요 — 고쳐서 다시 내도 돼요</span>' : ''}<button class="btn main ok" id="pSend">약속 내기</button></div>
+      <div id="pMsg" class="warn" style="display:none;"></div></div></div>
+    <div class="card gal"><div class="band"></div><div class="in"><b>🤝 우리 반 약속 모음</b> <span class="sub">마음에 드는 약속에 👍(한 사람 하나) · 번호·이름은 안 보여요</span><div id="promList"></div></div></div>`;
+}
+function bindL2(){
+  const s2 = $('l2Send'), sp = $('pSend'); if(!s2) return;
+  const chk = (t, el) => { for(const [re, what] of PII) if(re.test(t)){ el.textContent = `${what}처럼 보이는 내용이 있어요. 빼고 다시 내 주세요.`; el.style.display=''; return false; } return true; };
+  s2.onclick = async () => { keepL2(); const m = $('l2Msg');
+    if(!d2.solo.trim()){ m.textContent='문제 B 풀이와 답을 써 주세요.'; m.style.display=''; return; }
+    if(!chk(d2.solo+' '+d2.cmp, m)) return;
+    const rec = { mode: myMode||'', solo: d2.solo.trim().slice(0,800), cmp: d2.cmp.trim().slice(0,400), ts: Date.now() };
+    if(PREVIEW){ my2 = rec; render(); return; }
+    await db.ref(`rooms/${me.c}__aiclass/l2/${me.n}`).set(rec); my2 = rec; render(); };
+  sp.onclick = async () => { keepL2(); const m = $('pMsg');
+    if(!d2.a.trim() || !d2.b.trim() || !d2.c.trim()){ m.textContent='세 줄을 모두 써 주세요.'; m.style.display=''; return; }
+    if(!chk(d2.a+' '+d2.b+' '+d2.c, m)) return;
+    const rec = { a: d2.a.trim().slice(0,200), b: d2.b.trim().slice(0,200), c: d2.c.trim().slice(0,200), ts: Date.now() };
+    const old = prom[myNo()]; if(old && old.likes) rec.likes = old.likes;
+    if(PREVIEW){ prom['0'] = rec; render(); return; }
+    await promRef().child(myNo()).set(rec); };
+}
+function paintProm(){
+  const el = $('promList'); if(!el) return; const voter = myNo();
+  const ks = Object.keys(prom).filter(k => prom[k] && prom[k].a).sort((a,b) => (prom[b].ts||0)-(prom[a].ts||0));
+  el.innerHTML = ks.length ? ks.map(k => { const r = prom[k], n = Object.keys(r.likes||{}).length, on = r.likes && r.likes[voter];
+    return `<div class="gi"><div class="g2" style="border:0;padding:0;"><span>📚 ${esc(r.a)}</span><span>🔍 ${esc(r.b)}</span><span>🔒 ${esc(r.c)}</span></div>${k===voter?'<div class="gk">내 약속</div>':`<button data-pk="${k}" class="${on?'on':''}">👍 ${n}</button>`}</div>`; }).join('') : '<div class="sub" style="margin-top:6px;">아직 낸 약속이 없어요.</div>';
+  el.querySelectorAll('[data-pk]').forEach(b => b.onclick = async () => { const k = b.dataset.pk;
+    if(PREVIEW){ const L = prom[k].likes = prom[k].likes||{}; L[voter] ? delete L[voter] : (L[voter]=1); paintProm(); return; }
+    const mine = Object.keys(prom).find(x => prom[x] && prom[x].likes && prom[x].likes[voter]);
+    if(mine && mine !== k) await promRef().child(mine+'/likes/'+voter).remove();
+    const r = promRef().child(k+'/likes/'+voter); if(prom[k].likes && prom[k].likes[voter]) await r.remove(); else await r.set(1); });
+}
+
 async function save(m){
   if(PREVIEW){ msgs.push(m); return; }
   await db.ref(`rooms/${me.c}__aiclass/students/${me.n}/l${ctl.lesson}`).push(m);
@@ -254,7 +378,7 @@ async function send(){
   if(usedCount() >= ctl.limit){ alertMsg('이번 차시 질문을 다 썼어요. 활동지에 생각을 정리해 보세요.'); return; }
   const history = msgs.slice(-20).map(m => ({ role: m.r==='u'?'user':'assistant', content: m.t }));
   busy = true; $('inp').value = '';
-  const mode = ctl.mode;
+  const mode = ctl.lesson===2 && myMode ? myMode : ctl.mode;
   await save({ r:'u', t, ts: Date.now(), m: mode });
   render();
   let reply = '';
@@ -274,7 +398,7 @@ async function send(){
 }
 function alertMsg(t){ const log = $('log'); if(!log) return; log.insertAdjacentHTML('beforeend', `<div class="msg sys" style="color:#e65100;">${esc(t)}</div>`); log.scrollTop = log.scrollHeight; }
 
-$('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} if(logRef) logRef.off(); if(ctlRef) ctlRef.off(); if(bestListen) bestListen.off(); logRef = ctlRef = bestListen = null; msgs = []; best = {}; $('who').textContent=''; $('outBtn').style.display='none'; loginView(); };
+$('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} if(logRef) logRef.off(); if(ctlRef) ctlRef.off(); if(bestListen) bestListen.off(); logRef = ctlRef = bestListen = null; msgs = []; best = {}; make = {}; prom = {}; my2 = {}; myMode = ''; if(promListen){ promListen.off(); promListen = null; } $('who').textContent=''; $('outBtn').style.display='none'; loginView(); };
 
 (function init(){
   if(PREVIEW){ $('pvBar').style.display = ''; me = { c:'0', n:'0' }; start(); return; }
