@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔍 AI 제안, 따져 보고 정하기</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔍</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<!-- 🔍 AI 활용 수업 2부(2026-12-28, 시안 승인): 미션 하나를 AI와 계획 → 따지는 질문 2개 → 검색 확인 → AI 닫고 판단·이유 → 약속 한 줄.
+     학습목표: AI의 제안에 질문을 던져 따져 보고, 그대로 따를지 고칠지 정해 그 이유를 설명할 수 있다.
+     서버: api/chat-help.js action:'aiclass' mode:'free' → api/_ai-class.js. 반·번호만(AI에는 반·번호도 안 보냄).
+     기록: rooms/{반}__aiclass/l2b/{번호} = {step, plan, conds[], c1:[{r,t}], c2:[...], diff, qs:[{k,q,a}], ck:{what,found,src,cmp}, jd:{ai,checked,choice,why,qchg}, pr, done, ts}
+           약속 모음 rooms/{반}__aiclass/promise2/{번호} = {t, ts, likes}. 교사 화면 tai의 '🔍 2부' 칸. ?preview=1 = 저장 안 함. -->
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;color:#222;line-height:1.55;}
+  header{color:#fff;padding:8px 16px;display:flex;align-items:center;gap:8px;max-width:1100px;margin:0 auto;}
+  header h1{font-size:16px;margin:0;flex:1;}
+  header a,header button{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;background:none;font-family:inherit;cursor:pointer;min-height:36px;}
+  .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 12px 16px;}
+  .steps{display:flex;gap:8px;margin:0 0 12px;}
+  .steps span{flex:1;text-align:center;font-size:13px;font-weight:bold;color:#9fa8da;border-bottom:4px solid #3949ab;padding:4px 2px;}
+  .steps span.on{color:#fff;border-color:#fff;}
+  .steps span.done{color:#a5d6a7;border-color:#66bb6a;}
+  @media(max-width:700px){.steps span{font-size:0;}.steps span::first-letter{font-size:14px;}}
+  .card{background:#fff;border-radius:14px;overflow:hidden;}
+  .band{height:6px;background:#00897b;}
+  .in{padding:16px 20px;}
+  h2{font-size:19px;margin:0 0 6px;}
+  .sub{font-size:13.5px;color:#666;margin:0 0 12px;}
+  .mission{border:2px solid #1565c0;border-radius:12px;padding:10px 14px;font-size:15px;margin-bottom:16px;}
+  .mission b{color:#1565c0;}
+  .lab{font-weight:bold;font-size:14.5px;margin:16px 0 6px;}
+  textarea,input[type=text]{width:100%;border:2px solid #cfd3dc;border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;}
+  textarea{min-height:48px;resize:vertical;}
+  select{font-size:16px;padding:8px 10px;border:2px solid #cfd3dc;border-radius:10px;min-height:48px;font-family:inherit;}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;}
+  .chip{border:2px solid #1565c0;color:#1565c0;border-radius:18px;padding:6px 14px;font-size:14px;font-weight:bold;background:#fff;cursor:pointer;min-height:44px;font-family:inherit;}
+  .chip.on{background:#1565c0;color:#fff;}
+  .btn{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:8px 18px;min-height:48px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer;}
+  .btn.main{background:#1565c0;color:#fff;}
+  .btn.ok{background:#2e7d32;border-color:#2e7d32;color:#fff;}
+  .btn.txt{border-color:transparent;}
+  .btn:disabled{border:2px dashed #bbb;background:#fff;color:#999;cursor:default;}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;}
+  .why{font-size:12.5px;color:#e65100;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:800px){.grid2{grid-template-columns:1fr;}}
+  .chat{border:1px solid #e0e3f0;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fafbff;max-height:420px;overflow-y:auto;}
+  .m{max-width:92%;padding:8px 12px;border-radius:14px;font-size:14px;white-space:pre-wrap;word-break:keep-all;}
+  .m.u{background:#e3f2fd;align-self:flex-end;}
+  .m.a{background:#f3e5f5;align-self:flex-start;}
+  .m.a::before{content:"🤖 ";}
+  .m.w{align-self:center;color:#7b1fa2;font-size:13px;background:none;}
+  .tag{display:inline-block;font-size:12px;font-weight:bold;border-radius:8px;padding:1px 8px;margin-bottom:4px;}
+  .tag.b{background:#eceff1;color:#455a64;}
+  .tag.p{background:#1565c0;color:#fff;}
+  .qt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  @media(max-width:700px){.qt{grid-template-columns:1fr;}}
+  .qt button{border:2px solid #cfd3dc;border-radius:12px;padding:8px 10px;font-size:13px;text-align:left;background:#fff;cursor:pointer;font-family:inherit;min-height:56px;}
+  .qt button b{display:block;font-size:14.5px;}
+  .qt button.on{border-color:#1565c0;background:#1565c0;color:#fff;}
+  .seg{display:inline-flex;border:2px solid #1565c0;border-radius:10px;overflow:hidden;flex-wrap:wrap;}
+  .seg button{border:0;background:#fff;color:#1565c0;font-weight:bold;padding:8px 16px;min-height:44px;cursor:pointer;font-family:inherit;font-size:14px;}
+  .seg button.on{background:#1565c0;color:#fff;}
+  .lock{font-size:13px;color:#666;border:2px dashed #bbb;border-radius:10px;padding:8px 12px;margin:8px 0;}
+  .lock button{background:none;border:0;color:#1565c0;text-decoration:underline;font-size:13px;cursor:pointer;font-family:inherit;min-height:36px;}
+  .frame{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px;margin:8px 0;}
+  .frame textarea{flex:1;min-width:240px;min-height:44px;}
+  .note{font-size:12.5px;color:#e65100;margin-top:6px;}
+  .send{display:flex;gap:8px;align-items:flex-end;margin-top:8px;}
+  .send textarea{flex:1;}
+  .pl{border:1px solid #e0e3f0;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14.5px;display:flex;gap:8px;align-items:center;}
+  .pl span{flex:1;}
+  .like{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;min-height:44px;min-width:64px;font-weight:bold;cursor:pointer;font-family:inherit;}
+  .like.on{background:#1565c0;color:#fff;}
+</style>
+</head>
+<body>
+<div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 저장되지 않아요</div>
+<header><h1>🔍 AI 제안, 따져 보고 정하기</h1><span id="who" style="font-size:13px;"></span><button id="outBtn" style="display:none;">번호 바꾸기</button><a href="student.html">목차</a></header>
+<div class="wrap"><div class="steps" id="steps"></div><div class="card"><div class="band"></div><div class="in" id="v"></div></div></div>
+<script>
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.get('preview') === '1';
+const KEY = 'ggb_aiclass_v1';
+const CHAT_LIMIT = 16;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PII = [
+  [/0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/, '전화번호'], [/[\w.+-]+@[\w-]+\.[\w.]+/, '이메일'],
+  [/[가-힣]{1,10}(중학교|초등학교|고등학교)/, '학교 이름'], [/(\d{6}[-\s]?[1-4]\d{6})/, '주민번호'],
+  [/[가-힣]+(로|길)\s?\d+(-\d+)?|[가-힣]+(동|구)\s?\d+[-\s]\d+/, '주소']
+];
+const MISSION = '나 포함 친구 4명이 한 사람 1만 원(모두 4만 원)으로 방학에 신도림 근처에서 하루 놀기';
+const MIS_HTML = `<div class="mission">🎯 <b>오늘의 미션</b> — 나 포함 친구 <b>4명</b>이 <b>한 사람 1만 원</b>(모두 4만 원)으로 방학에 신도림 근처에서 하루 놀기</div>`;
+const ASK0 = '방학에 나 포함 친구 넷이서 신도림 근처에서 하루 놀 건데 한 사람당 만 원씩 있어. 어디 가서 뭐 하고 얼마 쓸지 계획 짜 줘.';
+const CONDS = ['⏰ 6시까지 집에', '🌶 한 명은 매운 것 못 먹음', '☔ 비 올 수도', '🚶 걸어서만 다니기', '🙅 노래방 싫어하는 친구'];
+const QT = [['fact','✅ 사실인가?','"그 가게 지금도 해?"'], ['miss','🧩 빠진 건 없나?','"교통비도 넣었어?"'], ['alt','🔀 다른 방법은?','"비 오면 어떻게 해?"']];
+const N = ['① 내 생각 먼저', '② AI와 계획', '③ 따지는 질문', '④ 검색으로 확인', '⑤ 내 판단과 이유', '⑥ 약속 한 줄'];
+
+let db = null, me = null, step = 0, busy = false, showLog = false, prom = {}, qk = 'fact';
+let d = { step:0, plan:'', conds:[], own:'', c1:[], c2:[], diff:'', qs:[], ck:{what:'',found:'',src:'',cmp:''}, jd:{ai:'',checked:'',choice:'',why:'',qchg:''}, pr:'', done:false };
+let saveT = null;
+
+async function getDB(){
+  if(db) return db;
+  if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
+  return db = firebase.database();
+}
+function base(){ return `rooms/${me.c}__aiclass`; }
+function save(now){ if(PREVIEW) return; clearTimeout(saveT); const go = () => db.ref(`${base()}/l2b/${me.n}`).set(Object.assign({}, d, { step, ts: Date.now() })).catch(()=>{}); if(now) go(); else saveT = setTimeout(go, 700); }
+function bindText(id, set){ const el = $(id); if(el) el.addEventListener('input', () => { set(el.value); save(); gate(); }); }
+
+function loginView(){
+  let prof = null; try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+  const c0 = prof && prof.classNo || '', n0 = prof && prof.number || '';
+  $('steps').innerHTML = '';
+  $('v').innerHTML = `<h2>반과 번호를 골라 주세요</h2><p class="sub">이름은 적지 않아요. AI에게도 반·번호는 보내지 않아요.</p>
+    <div class="row"><select id="cSel"><option value="">반</option>${Array.from({length:12},(_,i)=>`<option ${String(i+1)===String(c0)?'selected':''} value="${i+1}">${i+1}반</option>`).join('')}</select>
+    <select id="nSel"><option value="">번호</option>${Array.from({length:35},(_,i)=>`<option ${String(i+1)===String(n0)?'selected':''} value="${i+1}">${i+1}번</option>`).join('')}</select>
+    <button class="btn main" id="goBtn">들어가기</button></div><div id="lm" class="note"></div>`;
+  $('goBtn').onclick = () => { const c = $('cSel').value, n = $('nSel').value; if(!c || !n){ $('lm').textContent = '반과 번호를 모두 골라 주세요.'; return; }
+    me = { c, n }; try{ localStorage.setItem(KEY, JSON.stringify(me)); }catch(e){} start(); };
+}
+async function start(){
+  $('who').textContent = PREVIEW ? '미리보기' : `${me.c}반 ${me.n}번`; $('outBtn').style.display = PREVIEW ? 'none' : '';
+  if(!PREVIEW){
+    try{
+      await getDB();
+      const v = (await db.ref(`${base()}/l2b/${me.n}`).once('value')).val();
+      if(v){ d = Object.assign(d, v); d.ck = Object.assign({what:'',found:'',src:'',cmp:''}, v.ck||{}); d.jd = Object.assign({ai:'',checked:'',choice:'',why:'',qchg:''}, v.jd||{});
+        ['conds','c1','c2','qs'].forEach(k => { const x = d[k]; d[k] = Array.isArray(x) ? x.filter(Boolean) : x ? Object.values(x) : []; }); step = Math.min(5, +v.step || 0); }
+      db.ref(`${base()}/promise2`).on('value', s => { const g = s.val() || {}; prom = Array.isArray(g) ? Object.assign({}, g) : g; if(step === 5) paintProm(); });
+    }catch(e){ $('v').innerHTML = '연결이 안 돼요. 새로고침해 주세요.'; return; }
+  }
+  render();
+}
+function chatHtml(arr){ return arr.map(m => `<div class="m ${m.r==='u'?'u':m.r==='a'?'a':'w'}">${m.k?`<span class="tag p">${esc((QT.find(q=>q[0]===m.k)||[])[1]||'')}</span><br>`:''}${esc(m.t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}</div>`).join(''); }
+function nav(ok, why, label){ return `<div class="nav">${step ? '<button class="btn txt" id="prev">← 이전</button>' : '<span></span>'}<span class="row">${why ? `<span class="why" id="why">👉 ${why}</span>` : '<span class="why" id="why"></span>'}<button class="btn ${ok?'main':''}" id="next" ${ok?'':'disabled'}>${label}</button></span></div>`; }
+function render(){
+  $('steps').innerHTML = N.map((t,i) => `<span class="${i===step?'on':i<step?'done':''}">${t}</span>`).join('');
+  let h = '';
+  if(step === 0){
+    h = `${MIS_HTML}<h2>① AI 없이, 내 생각 먼저</h2><p class="sub">AI에게 묻기 전에 내 계획과 우리만 아는 사정을 먼저 적어요.</p>
+      <div class="lab">내 계획 한 줄</div><textarea id="f_plan" rows="1" placeholder="예: 테크노마트에서 점심 먹고 코인노래방 갔다가 편의점 들르기">${esc(d.plan)}</textarea>
+      <div class="lab">우리만 아는 조건 2개 고르기 <span class="sub">(직접 써도 돼요)</span></div>
+      <div class="chips">${CONDS.map(c => `<button class="chip ${d.conds.includes(c)?'on':''}" data-cd="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <input type="text" id="f_own" maxlength="40" style="margin-top:8px;" placeholder="✏️ 직접 쓰기 (예: 3시에 학원 가는 친구가 있음)" value="${esc(d.own)}">
+      ${nav(false, '', '다음: AI에게 물어보기 →')}`;
+  } else if(step === 1){
+    const cs = condList();
+    const ask1 = ASK0 + ' ' + cs.map(c => c.replace(/^[^\s가-힣]+\s/, '')).join(', ') + '.';
+    h = `${MIS_HTML}<h2>② AI와 계획 짜기 — 조건 넣기 전과 뒤</h2><p class="sub">먼저 조건 없이 묻고, 그다음 내 조건을 넣어 다시 물어요.</p>
+      <div class="grid2"><div><span class="tag b">조건 넣기 전</span><div class="chat" id="ch1">${chatHtml(d.c1)}</div>
+        ${d.c1.length ? '' : `<div class="send"><textarea id="m1" rows="2">${esc(ASK0)}</textarea><button class="btn main" id="s1">보내기</button></div>`}</div>
+      <div><span class="tag p">조건 넣은 뒤</span><div class="chat" id="ch2">${chatHtml(d.c2)}</div>
+        ${d.c2.length ? '' : `<div class="send"><textarea id="m2" rows="3">${esc(ask1)}</textarea><button class="btn ${d.c1.length?'main':''}" id="s2" ${d.c1.length?'':'disabled'}>보내기</button></div>`}</div></div>
+      <div class="lab">조건을 넣었더니 달라진 점 한 가지</div><textarea id="f_diff" rows="1" placeholder="예: 떡볶이 대신 짜장면·돈가스로 바뀌었다">${esc(d.diff)}</textarea>
+      ${nav(false, '', '다음: 따지는 질문 →')}`;
+  } else if(step === 2){
+    h = `<h2>③ AI에게 따지는 질문 2개</h2><p class="sub">종류를 고르고, <b>내 계획에 맞게</b> 질문을 직접 써요. AI는 아까 "조건 넣은 뒤" 계획을 기억하고 있어요.</p>
+      <div class="qt">${QT.map(q => `<button data-qk="${q[0]}" class="${qk===q[0]?'on':''}"><b>${q[1]}</b>${q[2]}</button>`).join('')}</div>
+      <div class="chat" id="ch3" style="margin-top:12px;">${chatHtml(d.c2.slice(-1).concat(qChat()))}</div>
+      ${d.qs.length < 2 ? `<div class="send"><textarea id="m3" rows="1" placeholder="내 계획에 맞게 따지는 질문 쓰기"></textarea><button class="btn main" id="s3">질문하기</button></div>` : ''}
+      <div class="row" style="margin-top:8px;"><b style="font-size:13px;color:${d.qs.length>=2?'#2e7d32':'#e65100'};">따지는 질문 ${d.qs.length} / 2 ${d.qs.length>=2?'✓':''}</b></div>
+      ${nav(false, '', '다음: 검색으로 확인 →')}`;
+  } else if(step === 3){
+    h = `<h2>④ 검색으로 하나만 확인하기</h2><p class="sub">틀리면 제일 곤란한 것 하나를 골라 직접 찾아봐요. 검색 맨 위의 AI 요약 말고 <b>뉴스·공식 누리집</b>에서요.</p>
+      <div class="lab">확인할 것</div><textarea id="f_what" rows="1" placeholder="예: 그 가게가 지금도 문을 여는지">${esc(d.ck.what)}</textarea>
+      <div class="lab">찾은 내용</div><textarea id="f_found" rows="2" placeholder="찾은 것을 내 말로">${esc(d.ck.found)}</textarea>
+      <div class="lab">어디서 찾았나 (출처)</div><input type="text" id="f_src" maxlength="80" placeholder="예: ○○ 뉴스 2025년 7월 기사, 가게 공식 누리집" value="${esc(d.ck.src)}">
+      <div class="lab">AI 말과 비교하면</div><div class="seg">${['맞았다','달랐다','잘 모르겠다'].map(x => `<button data-cmp="${x}" class="${d.ck.cmp===x?'on':''}">${x}</button>`).join('')}</div>
+      ${nav(false, '', '다음: AI 닫고 내 판단 →')}`;
+  } else if(step === 4){
+    h = `<h2>⑤ 내 판단과 이유</h2><p class="sub">이제 AI에게 더 물을 수 없어요. 아까 대화는 다시 볼 수 있어요.</p>
+      <div class="lock">🔒 AI에게 묻기는 닫혔어요 · <button id="logBtn">${showLog?'📜 대화 접기':'📜 아까 대화 보기'}</button></div>
+      ${showLog ? `<div class="chat" style="margin-bottom:8px;">${chatHtml(d.c2.concat(qChat()))}</div>` : ''}
+      <div class="frame">AI는 <textarea id="j_ai" rows="1" placeholder="AI가 제안한 것">${esc(d.jd.ai)}</textarea> 라고 제안했다.</div>
+      <div class="frame">나는 <textarea id="j_checked" rows="1" placeholder="질문·검색·계산으로 확인한 것">${esc(d.jd.checked)}</textarea> 을 확인했다.</div>
+      <div class="frame">그래서 AI 제안을 <div class="seg">${['그대로 따른다','고친다','판단을 미룬다'].map(x => `<button data-ch="${x}" class="${d.jd.choice===x?'on':''}">${x}</button>`).join('')}</div></div>
+      <div class="frame">그 이유는 <textarea id="j_why" rows="2" placeholder="왜 그렇게 정했는지, 고쳤다면 어떻게">${esc(d.jd.why)}</textarea> 이다.</div>
+      <div class="lab">어떤 질문을 했더니 무엇이 달라졌나</div><textarea id="j_qchg" rows="1" placeholder="예: &quot;교통비도 넣었어?&quot;라고 물으니 AI가 빠뜨렸다고 인정했다">${esc(d.jd.qchg)}</textarea>
+      <div class="note">💡 따져 본 뒤 AI 말이 맞으면 "그대로 따른다"도 좋은 판단이에요.</div>
+      ${nav(false, '', '다음: 약속 한 줄 →')}`;
+  } else {
+    h = `<h2>⑥ 오늘 경험으로 약속 한 줄</h2><p class="sub">"~할 때 ~하겠다"로, 오늘 겪은 일과 이어서 써요.</p>
+      <textarea id="f_pr" rows="2" maxlength="120" placeholder="예: AI가 가게를 추천할 때, 지금도 하는지 뉴스나 공식 누리집에서 한 번 확인하겠다.">${esc(d.pr)}</textarea>
+      <div class="nav"><button class="btn txt" id="prev">← 이전</button><span class="row"><span class="why" id="why"></span>${d.done?'<b style="color:#2e7d32;font-size:14px;">✓ 냈어요 — 고쳐서 다시 내도 돼요</b>':''}<button class="btn ok" id="submit">제출하기</button></span></div>
+      <div class="lab" style="margin-top:24px;">📋 우리 반 약속 모음 <span class="sub">(번호·이름은 안 보여요, 👍 한 사람 하나)</span></div><div id="promList"></div>`;
+  }
+  $('v').innerHTML = h; bind(); gate();
+  if(step === 5) paintProm();
+  document.querySelectorAll('.chat').forEach(c => c.scrollTop = c.scrollHeight);
+}
+function condList(){ return d.conds.concat(d.own.trim() ? ['✏️ ' + d.own.trim()] : []); }
+function qChat(){ const a = []; d.qs.forEach(q => { a.push({ r:'u', t:q.q, k:q.k }); a.push({ r:'a', t:q.a }); }); return a; }
+function gate(){
+  const n = $('next'), w = $('why'); if(!n) return;
+  let why = '';
+  if(step === 0){ if(!d.plan.trim()) why = '내 계획 한 줄을 써요'; else if(condList().length < 2) why = '조건을 2개 골라요'; }
+  else if(step === 1){ if(!d.c1.length || !d.c2.length) why = 'AI에게 두 번 물어요'; else if(d.diff.trim().length < 5) why = '달라진 점을 써요'; }
+  else if(step === 2){ if(d.qs.length < 2) why = '따지는 질문을 2개 해요'; }
+  else if(step === 3){ if(!d.ck.what.trim() || !d.ck.found.trim() || !d.ck.src.trim()) why = '세 칸을 모두 써요'; else if(!d.ck.cmp) why = 'AI 말과 비교해 골라요'; }
+  else if(step === 4){ const j = d.jd; if(!j.ai.trim() || !j.checked.trim() || !j.why.trim() || !j.qchg.trim()) why = '빈칸을 모두 채워요'; else if(!j.choice) why = '따른다/고친다/미룬다를 골라요'; }
+  n.disabled = !!why; n.classList.toggle('main', !why); if(w) w.textContent = why ? '👉 ' + why : '';
+}
+function bind(){
+  const on = (id, f) => { const el = $(id); if(el) el.onclick = f; };
+  on('next', () => { step++; d.step = step; save(true); render(); window.scrollTo(0,0); });
+  on('prev', () => { step--; render(); window.scrollTo(0,0); });
+  bindText('f_plan', v => d.plan = v); bindText('f_own', v => d.own = v); bindText('f_diff', v => d.diff = v);
+  bindText('f_what', v => d.ck.what = v); bindText('f_found', v => d.ck.found = v); bindText('f_src', v => d.ck.src = v);
+  ['ai','checked','why','qchg'].forEach(k => bindText('j_' + k, v => d.jd[k] = v));
+  bindText('f_pr', v => d.pr = v);
+  document.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { const c = b.dataset.cd, i = d.conds.indexOf(c); if(i >= 0) d.conds.splice(i,1); else d.conds.push(c); save(); render(); });
+  document.querySelectorAll('[data-qk]').forEach(b => b.onclick = () => { qk = b.dataset.qk; document.querySelectorAll('[data-qk]').forEach(x => x.classList.toggle('on', x === b)); });
+  document.querySelectorAll('[data-cmp]').forEach(b => b.onclick = () => { d.ck.cmp = b.dataset.cmp; save(); render(); });
+  document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { d.jd.choice = b.dataset.ch; save(); render(); });
+  on('logBtn', () => { showLog = !showLog; render(); });
+  on('s1', () => ask('c1', $('m1').value, []));
+  on('s2', () => ask('c2', $('m2').value, []));
+  on('s3', () => askQ($('m3').value));
+  on('submit', submit);
+}
+function used(){ return d.c1.filter(m=>m.r==='u').length + d.c2.filter(m=>m.r==='u').length + d.qs.length; }
+async function callAI(msg, history){
+  const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'free', message: msg, history }) });
+  const j = await r.json().catch(() => ({})); if(!r.ok || !j.reply) throw new Error(j.error || 'AI 오류'); return j.reply;
+}
+function piiOk(t){ for(const [re, what] of PII) if(re.test(t)){ alertW(`${what}처럼 보이는 내용이 있어요. 빼고 다시 보내 주세요.`); return false; } return true; }
+function alertW(t){ const w = $('why'); if(w) w.textContent = '👉 ' + t; }
+async function ask(key, msg, history){
+  msg = String(msg||'').trim(); if(!msg || busy) return; if(!piiOk(msg)) return;
+  if(used() >= CHAT_LIMIT) return alertW('이번 시간 AI 질문을 다 썼어요');
+  busy = true; const ch = $(key === 'c1' ? 'ch1' : 'ch2'); ch.innerHTML += `<div class="m u">${esc(msg)}</div><div class="m w">AI가 생각하는 중…</div>`; ch.scrollTop = ch.scrollHeight;
+  document.querySelectorAll('.send button').forEach(b => b.disabled = true);
+  try{ const a = await callAI(msg, history); d[key] = [{ r:'u', t:msg }, { r:'a', t:a }]; save(true); }
+  catch(e){ busy = false; render(); return alertW('AI 연결이 잠깐 안 돼요. 다시 보내 주세요.'); }
+  busy = false; render();
+}
+async function askQ(msg){
+  msg = String(msg||'').trim(); if(!msg || busy) return; if(msg.length < 5) return alertW('질문을 조금 더 자세히 써요'); if(!piiOk(msg)) return;
+  if(used() >= CHAT_LIMIT) return alertW('이번 시간 AI 질문을 다 썼어요');
+  busy = true; const ch = $('ch3'); ch.innerHTML += `<div class="m u">${esc(msg)}</div><div class="m w">AI가 생각하는 중…</div>`; ch.scrollTop = ch.scrollHeight; $('s3').disabled = true;
+  const history = d.c2.map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t }));
+  d.qs.forEach(q => { history.push({ role:'user', content:q.q }, { role:'assistant', content:q.a }); });
+  try{ const a = await callAI(msg, history); d.qs.push({ k: qk, q: msg, a }); save(true); }
+  catch(e){ busy = false; render(); return alertW('AI 연결이 잠깐 안 돼요. 다시 보내 주세요.'); }
+  busy = false; render();
+}
+async function submit(){
+  const t = d.pr.trim();
+  if(t.length < 10) return alertW('약속을 조금 더 자세히 써요');
+  if(!/때/.test(t)) return alertW('"~할 때 ~하겠다"로 써요');
+  if(!piiOk(t)) return;
+  d.done = true;
+  if(PREVIEW){ prom['0'] = Object.assign({ likes:{} }, prom['0']||{}, { t, ts: Date.now() }); render(); return; }
+  save(true);
+  const cur = prom[me.n] || {};
+  await db.ref(`${base()}/promise2/${me.n}`).set({ t: t.slice(0,120), ts: Date.now(), likes: cur.likes || null });
+  render();
+}
+function myNo(){ return PREVIEW ? '0' : me.n; }
+function paintProm(){
+  const el = $('promList'); if(!el) return; const v = myNo();
+  const ks = Object.keys(prom).filter(k => prom[k] && prom[k].t).sort((a,b) => Object.keys(prom[b].likes||{}).length - Object.keys(prom[a].likes||{}).length || (prom[a].ts||0) - (prom[b].ts||0));
+  el.innerHTML = !d.done ? '<div class="sub">제출하면 친구들 약속이 보여요.</div>' : ks.length ? ks.map(k => { const r = prom[k], n = Object.keys(r.likes||{}).length, on = r.likes && r.likes[v];
+    return `<div class="pl"><span>${esc(r.t)}${k===v?' <small style="color:#666;">(내 약속)</small>':''}</span>${k===v?`<b style="color:#666;font-size:13px;">👍 ${n}</b>`:`<button class="like ${on?'on':''}" data-lk="${k}">👍 ${n}</button>`}</div>`; }).join('') : '<div class="sub">아직 없어요.</div>';
+  el.querySelectorAll('[data-lk]').forEach(b => b.onclick = async () => { const k = b.dataset.lk;
+    if(PREVIEW){ const L = prom[k].likes = prom[k].likes || {}; L[v] ? delete L[v] : (L[v] = 1); paintProm(); return; }
+    const mine = Object.keys(prom).find(x => prom[x] && prom[x].likes && prom[x].likes[v]);
+    if(mine && mine !== k) await db.ref(`${base()}/promise2/${mine}/likes/${v}`).remove();
+    const r = db.ref(`${base()}/promise2/${k}/likes/${v}`); if(prom[k].likes && prom[k].likes[v]) await r.remove(); else await r.set(1); });
+}
+$('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
+(function init(){
+  if(PREVIEW){ $('pvBar').style.display = ''; me = { c:'0', n:'0' }; prom = { '91':{ t:'AI가 계산한 돈은 내가 다시 더해 보겠다', likes:{a:1,b:1} } }; start(); return; }
+  try{ me = JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){ me = null; }
+  if(me && me.c && me.n) start(); else loginView();
+})();
+</script>
+<script src="sdash.js"></script>
+</body>
+</html>

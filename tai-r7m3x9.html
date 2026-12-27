@@ -74,6 +74,10 @@
     <div class="row"><b id="pt">🔗 학생이 내보낸 도구</b> <span class="note">확인하고 [열기]를 눌러야 주소·QR로 누구나 볼 수 있어요. 학생이 고쳐서 다시 내면 다시 닫혀요. (만들기 화면: aimake.html)</span></div>
     <div id="pubList"></div>
   </div>
+  <div class="box" style="border-left-color:#00897b;">
+    <div class="row"><b id="l2t">🔍 2부 따져 보고 정하기</b> <button class="plain" id="l2tv">📺 약속 TV</button> <a class="plain" href="aicheck.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">번호를 누르면 그 학생의 질문·확인·판단이 보여요 (학생 화면: aicheck.html)</span></div>
+    <div class="grid" id="l2grid"></div><div class="conv" id="l2conv"></div>
+  </div>
   <div class="box ai">
     <div class="row"><b id="lt">대화 기록</b> <span class="note" id="sum"></span></div>
     <div class="grid" id="grid"></div>
@@ -104,7 +108,7 @@ function selectClass(c){
   bestRef && bestRef.off(); bestRef = null;
   ctlRef.on('value', s => { ctl = def(s.val() || {}); listenBest(); paint(); });
   listenBest();
-  listenPub();
+  listenPub(); listenL2();
   stuRef = db.ref(`rooms/${cls}__aiclass/students`);
   stuRef.on('value', s => { stuData = s.val() || {}; paint(); });
 }
@@ -143,7 +147,37 @@ function paintPub(){
       <button class="plain" data-pub="${p.id}" data-on="${on?1:0}">${on?'닫기':'열기'}</button></div>`; }).join('') : '<div class="note">아직 없어요.</div>';
   document.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => db.ref(`rooms/__aipub/${b.dataset.pub}/on`).set(b.dataset.on !== '1'));
 }
-$('tvBtn').onclick = () => { $('tv').style.display = 'block'; };
+// 🔍 2부(2026-12-28): rooms/{반}__aiclass/l2b/{번호}, 약속 promise2/{번호}
+let l2Ref = null, p2Ref = null, l2 = {}, p2 = {}, l2pick = null;
+const L2N = ['① 내 생각', '② AI 계획', '③ 질문', '④ 확인', '⑤ 판단', '⑥ 약속'];
+function listenL2(){
+  if(l2Ref) l2Ref.off(); if(p2Ref) p2Ref.off(); l2pick = null;
+  l2Ref = db.ref(`rooms/${cls}__aiclass/l2b`); l2Ref.on('value', s => { const v = s.val() || {}; l2 = Array.isArray(v) ? Object.assign({}, v) : v; paintL2(); });
+  p2Ref = db.ref(`rooms/${cls}__aiclass/promise2`); p2Ref.on('value', s => { const v = s.val() || {}; p2 = Array.isArray(v) ? Object.assign({}, v) : v; paintL2(); });
+}
+function arr2(x){ return Array.isArray(x) ? x.filter(Boolean) : x ? Object.values(x) : []; }
+function paintL2(){
+  const nums = Array.from({length:32},(_,i)=>String(i+1)); Object.keys(l2).forEach(n => { if(!nums.includes(n)) nums.push(n); });
+  const done = Object.keys(l2).filter(n => l2[n] && l2[n].done).length;
+  $('l2t').textContent = `🔍 2부 따져 보고 정하기 · ${cls}반 (시작 ${Object.keys(l2).length}명, 제출 ${done}명)`;
+  $('l2grid').innerHTML = nums.map(n => { const r = l2[n]; return `<button class="stu ${r?'has':'none'} ${l2pick===n?'sel':''}" data-l2="${n}"><b>${n}번</b>${r ? (r.done ? '✓ 제출' : L2N[Math.min(5, +r.step||0)]) : '—'}</button>`; }).join('');
+  document.querySelectorAll('[data-l2]').forEach(b => b.onclick = () => { l2pick = l2pick === b.dataset.l2 ? null : b.dataset.l2; paintL2(); });
+  const c = $('l2conv'), r = l2pick && l2[l2pick];
+  if(!r){ c.innerHTML = '<div class="note">번호를 누르면 보여요.</div>'; }
+  else {
+    const qs = arr2(r.qs), ck = r.ck || {}, jd = r.jd || {}, line = (k, v) => `<div style="margin:4px 0;font-size:14px;"><b>${k}</b> ${esc(v||'—')}</div>`;
+    c.innerHTML = line('내 계획:', r.plan) + line('조건:', arr2(r.conds).join(', ') + (r.own ? ' / ' + r.own : '')) + line('달라진 점:', r.diff)
+      + qs.map((q,i) => `<div class="msg u" style="margin:6px 0;"><small>따지는 질문 ${i+1} · ${{fact:'사실인가?',miss:'빠진 건 없나?',alt:'다른 방법은?'}[q.k]||''}</small>${esc(q.q)}</div><div class="msg a" style="margin:6px 0;"><small>🤖 AI</small>${esc(q.a)}</div>`).join('')
+      + line('확인할 것:', ck.what) + line('찾은 내용:', ck.found) + line('출처:', ck.src) + line('AI와 비교:', ck.cmp)
+      + line('AI는', jd.ai) + line('나는', jd.checked) + line('그래서', jd.choice) + line('이유:', jd.why) + line('질문으로 달라진 것:', jd.qchg) + line('약속:', r.pr);
+  }
+}
+$('l2tv').onclick = () => {
+  const ks = Object.keys(p2).filter(k => p2[k] && p2[k].t).sort((a,b) => Object.keys(p2[b].likes||{}).length - Object.keys(p2[a].likes||{}).length);
+  $('tvList').innerHTML = ks.map(k => `<div style="background:#fff;color:#222;border-radius:14px;padding:14px 18px;margin:12px 0;"><b style="color:#f9a825;">👍 ${Object.keys(p2[k].likes||{}).length}</b>&nbsp; ${esc(p2[k].t)}</div>`).join('') || '아직 없어요.';
+  document.querySelector('#tv h2').textContent = '🤝 우리 반 AI 사용 약속'; $('tv').style.display = 'block';
+};
+$('tvBtn').onclick = () => { document.querySelector('#tv h2').textContent = '⭐ 우리 반 가장 좋은 AI 질문'; paintBest(); $('tv').style.display = 'block'; };
 $('tvClose').onclick = () => { $('tv').style.display = 'none'; };
 async function setCtl(patch, classes){
   const nv = Object.assign({}, ctl, patch);
