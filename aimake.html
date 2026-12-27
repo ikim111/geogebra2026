@@ -254,7 +254,7 @@ function typeCode(src){
 }
 function sysSay(t){ const d = document.createElement('div'); d.className = 'm sys'; d.style.color = '#c62828'; d.textContent = t; $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; }
 window.addEventListener('message', e => {
-  if(e.data && e.data.aimakeSave && $('fr') && e.source === $('fr').contentWindow){ const s = JSON.stringify(e.data.aimakeSave);
+  if(e.data && e.data.aimakeSave && typeof e.data.aimakeSave === 'object' && !Array.isArray(e.data.aimakeSave) && $('fr') && e.source === $('fr').contentWindow){ const s = JSON.stringify(e.data.aimakeSave);
     if(s.length > 20000) return; toolData = JSON.parse(s); clearTimeout(saveT); if(!PREVIEW) saveT = setTimeout(() => db.ref(`${base()}/build/${me.n}/data`).set(toolData).catch(()=>{}), 800); return; }
   if(e.data && e.data.aimakeErr && $('fr') && e.source === $('fr').contentWindow && !lastErr){ lastErr = e.data.aimakeErr; paintStage(); }
 });
@@ -314,7 +314,7 @@ $('pubSend').onclick = async () => {
   const t = $('p_title').value.trim(), st = $('pubSt');
   if(cur < 0) return st.textContent = '먼저 도구를 만들어 주세요.';
   if(!t) return st.textContent = '사이트 이름을 써 주세요.';
-  const chk = t + ' ' + JSON.stringify(toolData);
+  const chk = t + ' ' + JSON.stringify(toolData) + ' ' + vers[cur].html.replace(/<[^>]+>/g, ' ');
   for(const [re, what] of PII) if(re.test(chk)) return st.textContent = `이름이나 도구에 ${what}처럼 보이는 내용이 있어요. 빼고 다시 내보내 주세요.`;
   const id = (pub && pub.id) || rid();
   const rec = { t: t.slice(0,30), h: vers[cur].html, d: toolData, on: false, ts: Date.now() };
