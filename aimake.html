@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🛠 AI로 나에게 필요한 도구 만들기</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛠</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<!-- 🛠 AI 활용 수업 1부 시험판(2026-12-27): 말로 부탁하면 AI(Gemini)가 HTML 한 장을 만들고, 잠긴 칸(sandbox iframe + CSP)에서 바로 실행.
+     서버: api/chat-help.js action:'aiclass' mode:'build' → api/_ai-class.js. 반·번호만(이름 없음), AI에는 반·번호도 안 보냄.
+     기록: rooms/{반}__aiclass/build/{번호}/v/{i} = {q, html, note, ts} · 도구에 적은 내용 build/{번호}/data (store.get/set 다리, 20KB까지) · 갤러리 rooms/{반}__aiclass/gal/{번호} = {title, html, mine, ai, ts, likes}
+     설정: rooms/{반}__aiclass/control.mode === 'off'면 만들기 닫힘. 한 학생 만들기 횟수 상한 BUILD_LIMIT. 미리보기 ?preview=1 = 저장 안 함. -->
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;margin:0;color:#222;line-height:1.6;}
+  header{color:#fff;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1100px;margin:0 auto;}
+  header h1{font-size:16px;margin:0;flex:1;}
+  header a,header button{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;background:none;font-family:inherit;cursor:pointer;min-height:36px;}
+  .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 12px 16px;}
+  .card{background:#fff;border-radius:14px;overflow:hidden;margin-bottom:16px;}
+  .card .band{height:6px;background:#7b1fa2;}
+  .card .in{padding:16px;}
+  .steps{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap;}
+  .steps span{flex:1;min-width:120px;text-align:center;font-size:13.5px;font-weight:bold;color:#c5cae9;border-bottom:4px solid #3949ab;padding:6px 4px;}
+  .steps span.on{color:#fff;border-color:#fff;}
+  .steps span.done{color:#a5d6a7;border-color:#66bb6a;}
+  h2{font-size:19px;margin:0 0 8px;}
+  .sub{font-size:13.5px;color:#666;}
+  .btn{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:10px 18px;min-height:48px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer;}
+  .btn.main{background:#1565c0;color:#fff;}
+  .btn.ok{background:#2e7d32;border-color:#2e7d32;color:#fff;}
+  .btn.txt{border-color:transparent;}
+  .btn:disabled{border:2px dashed #bbb;background:#fff;color:#999;cursor:default;}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  textarea,input[type=text]{width:100%;border:2px solid #cfd3dc;border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;}
+  textarea{min-height:52px;resize:vertical;}
+  select{font-size:16px;padding:8px 10px;border:2px solid #cfd3dc;border-radius:10px;min-height:48px;font-family:inherit;}
+  .lab{font-weight:bold;font-size:14.5px;margin:16px 0 4px;}
+  .ex{font-size:13px;color:#7b1fa2;margin-top:4px;}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .chips button{border:1px solid #7b1fa2;color:#7b1fa2;background:#fff;border-radius:16px;padding:6px 12px;font-size:13.5px;min-height:40px;cursor:pointer;font-family:inherit;}
+  .stage{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start;}
+  @media(max-width:860px){.stage{grid-template-columns:1fr;}}
+  .frame{border:3px solid #7b1fa2;border-radius:12px;overflow:hidden;background:#fafafa;position:relative;}
+  .frame iframe{width:100%;height:560px;border:0;display:block;background:#fff;}
+  .frame .empty{height:560px;display:flex;align-items:center;justify-content:center;color:#999;font-size:15px;text-align:center;padding:16px;}
+  .frame .wait{position:absolute;inset:0;background:rgba(255,255,255,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:bold;color:#7b1fa2;gap:8px;}
+  .note{font-size:13.5px;background:#f3e5f5;border-radius:10px;padding:8px 12px;margin-top:8px;}
+  .err{font-size:13.5px;color:#c62828;border:2px solid #c62828;border-radius:10px;padding:8px 12px;margin-top:8px;}
+  .warn{font-size:13px;color:#e65100;margin-top:8px;}
+  .vers{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .vers button{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;min-width:48px;min-height:40px;font-weight:bold;cursor:pointer;font-family:inherit;}
+  .vers button.sel{background:#1565c0;color:#fff;}
+  .hist{font-size:13px;color:#555;max-height:220px;overflow-y:auto;border-top:1px dashed #cfd3dc;margin-top:8px;padding-top:8px;}
+  .hist div{margin:4px 0;}
+  .nav{display:flex;justify-content:space-between;gap:8px;margin-top:16px;}
+  .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:8px;}
+  .gi{border:1px solid #e0e3f0;border-radius:12px;padding:12px;font-size:14px;display:flex;flex-direction:column;gap:8px;}
+  .gi b{font-size:15.5px;}
+  .gi .two{font-size:13px;color:#444;}
+  .gi .row button{flex:1;}
+  .like{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;min-height:44px;font-weight:bold;cursor:pointer;font-family:inherit;}
+  .like.on{background:#1565c0;color:#fff;}
+  #play{display:none;position:fixed;inset:0;background:rgba(26,35,126,.92);z-index:50;padding:16px;}
+  #play .box{max-width:1100px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;}
+  #play .bar{display:flex;align-items:center;gap:8px;padding:8px 12px;}
+  #play iframe{width:100%;height:calc(100vh - 110px);border:0;display:block;}
+</style>
+</head>
+<body>
+<div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 저장되지 않아요</div>
+<header><h1>🛠 AI로 나에게 필요한 도구 만들기</h1><span id="who" style="font-size:13px;"></span><button id="outBtn" style="display:none;">번호 바꾸기</button><a href="student.html">목차</a></header>
+<div class="wrap"><div class="steps" id="steps"></div><div id="main"></div></div>
+<div id="play"><div class="box"><div class="bar"><b id="playT" style="flex:1;"></b><button class="btn" id="playClose">닫기</button></div><iframe id="playF" sandbox="allow-scripts"></iframe></div></div>
+<script>
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.get('preview') === '1';
+const KEY = 'ggb_aiclass_v1';
+const BUILD_LIMIT = 25;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PII = [
+  [/0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/, '전화번호'], [/[\w.+-]+@[\w-]+\.[\w.]+/, '이메일'],
+  [/[가-힣]{1,10}(중학교|초등학교|고등학교)|신도림/, '학교 이름'], [/(\d{6}[-\s]?[1-4]\d{6})/, '주민번호'],
+  [/[가-힣]+(로|길)\s?\d+(-\d+)?|[가-힣]+(동|구)\s?\d+[-\s]\d+/, '주소']
+];
+const STEPS = ['① 한 줄로 부탁', '② 자세히 부탁', '③ 고쳐서 완성', '④ 갤러리'];
+// 잠긴 칸: 바깥 접속 금지(CSP) + sandbox(allow-scripts만, 같은 출처 아님 → 사이트 기록·로그인에 못 닿음). 오류는 부모에게 알려 줌.
+const GUARD = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:">`
+  + `<script>window.__d=__DATA__;window.store={get:function(k){return window.__d[k]===undefined?null:JSON.parse(JSON.stringify(window.__d[k]));},set:function(k,v){window.__d[k]=v;parent.postMessage({aimakeSave:window.__d},'*');return v;}};window.onerror=function(m,s,l){parent.postMessage({aimakeErr:String(m).slice(0,160)+(l?' ('+l+'번째 줄)':'')},'*');};window.alert=window.confirm=window.prompt=function(){};<\/script>`;
+function wrapHtml(h, data){ h = String(h||''); const G = GUARD.replace('__DATA__', JSON.stringify(data||{}).replace(/</g,'\\u003c'));
+  return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + G) : G + h; }
+
+
+let toolData = {}, saveT = null;
+let db = null, me = null, step = 0, vers = [], cur = -1, busy = false, lastErr = '', gal = {}, galRef = null, ctl = { mode:'general' }, sent = null;
+const d = { q1:'', what:'', how:'', must:'', fix:'', title:'', mine:'', ai:'' };
+
+async function getDB(){
+  if(db) return db;
+  if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
+  return db = firebase.database();
+}
+function base(){ return `rooms/${me.c}__aiclass`; }
+function keep(){ Object.keys(d).forEach(k => { const el = $('f_'+k); if(el) d[k] = el.value; }); }
+
+function loginView(){
+  let prof = null; try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+  const c0 = prof && prof.classNo || '', n0 = prof && prof.number || '';
+  $('steps').innerHTML = '';
+  $('main').innerHTML = `<div class="card"><div class="band"></div><div class="in"><h2>반과 번호를 골라 주세요</h2>
+    <p class="sub">이름은 적지 않아요. AI에게도 반·번호는 보내지 않아요.</p>
+    <div class="row"><select id="cSel"><option value="">반</option>${Array.from({length:12},(_,i)=>`<option ${String(i+1)===String(c0)?'selected':''} value="${i+1}">${i+1}반</option>`).join('')}</select>
+    <select id="nSel"><option value="">번호</option>${Array.from({length:35},(_,i)=>`<option ${String(i+1)===String(n0)?'selected':''} value="${i+1}">${i+1}번</option>`).join('')}</select>
+    <button class="btn main" id="goBtn">들어가기</button></div><div id="lm" class="warn"></div></div></div>`;
+  $('goBtn').onclick = () => { const c = $('cSel').value, n = $('nSel').value; if(!c || !n){ $('lm').textContent = '반과 번호를 모두 골라 주세요.'; return; }
+    me = { c, n }; try{ localStorage.setItem(KEY, JSON.stringify(me)); }catch(e){} start(); };
+}
+
+async function start(){
+  $('who').textContent = PREVIEW ? '미리보기' : `${me.c}반 ${me.n}번`; $('outBtn').style.display = PREVIEW ? 'none' : '';
+  if(PREVIEW){ render(); return; }
+  try{
+    await getDB();
+    db.ref(`${base()}/control`).on('value', s => { ctl = s.val() || { mode:'general' }; render(); });
+    const v = (await db.ref(`${base()}/build/${me.n}/v`).once('value')).val() || {};
+    vers = (Array.isArray(v) ? v : Object.keys(v).sort((a,b)=>+a-+b).map(k => v[k])).filter(Boolean);
+    cur = vers.length - 1; if(vers.length) step = 2;
+    toolData = (await db.ref(`${base()}/build/${me.n}/data`).once('value')).val() || {};
+    galRef = db.ref(`${base()}/gal`); galRef.on('value', s => { const g = s.val() || {}; keep(); gal = Array.isArray(g) ? Object.assign({}, g) : g; sent = gal[me.n] || null; if(sent && !d.title){ d.title = sent.title||''; d.mine = sent.mine||''; d.ai = sent.ai||''; } render(); });
+  }catch(e){ $('main').innerHTML = `<div class="card"><div class="in">연결이 안 돼요. 새로고침해 주세요.</div></div>`; return; }
+  render();
+}
+
+function frameHtml(){
+  const v = vers[cur];
+  return `<div class="frame">${v && v.html ? `<iframe id="fr" sandbox="allow-scripts" title="내가 만든 화면"></iframe>` : `<div class="empty">${step===0?'한 줄로 부탁하면 여기에 AI가 만든 화면이 나와요':'부탁하면 여기에 화면이 나와요'}</div>`}
+    ${busy ? '<div class="wait"><div style="font-size:30px;">🛠</div>AI가 만드는 중… (20~60초쯤)</div>' : ''}</div>
+    ${v && v.note ? `<div class="note">🤖 ${esc(v.note)}</div>` : ''}
+    ${lastErr ? `<div class="err">⚠ 화면에 오류가 있어요: ${esc(lastErr)}<div class="chips"><button id="errFix">이 오류를 고쳐 달라고 하기</button></div></div>` : ''}`;
+}
+function render(){
+  keep();
+  $('steps').innerHTML = STEPS.map((t,i) => `<span class="${i===step?'on':i<step?'done':''}">${t}</span>`).join('');
+  const off = !PREVIEW && ctl.mode === 'off', left = BUILD_LIMIT - vers.length;
+  const lockMsg = off ? '<div class="warn">🔒 지금은 만들기가 닫혀 있어요. 선생님이 열면 쓸 수 있어요.</div>' : left <= 0 ? '<div class="warn">이번 시간 만들기 횟수를 다 썼어요. 지금 판으로 갤러리에 내 보세요.</div>' : '';
+  const canBuild = !off && left > 0 && !busy;
+  let h = '';
+  if(step === 0){
+    h = `<div class="card"><div class="band"></div><div class="in"><h2>① 먼저 한 줄로 부탁해 보세요</h2>
+      <p class="sub">AI에게 아주 짧게 시키면 어떤 게 나올까요? 예: "공부 도구 만들어 줘"</p>
+      <div class="row" style="flex-wrap:nowrap;"><input type="text" id="f_q1" maxlength="60" placeholder="예: 공부 도구 만들어 줘" value="${esc(d.q1)}"><button class="btn main" id="b1" ${canBuild?'':'disabled'}>만들기</button></div>${lockMsg}
+      <div style="margin-top:16px;">${frameHtml()}</div>
+      ${vers.length ? `<div class="lab">🤔 내가 원한 게 나왔나요? 무엇이 아쉬웠나요? (마음속으로 생각하고 다음으로)</div>` : ''}
+      <div class="nav"><span></span><button class="btn ${vers.length?'main':''}" id="next" ${vers.length?'':'disabled'}>다음: 자세히 부탁하기 →</button></div></div></div>`;
+  } else if(step === 1){
+    h = `<div class="card"><div class="band"></div><div class="in"><h2>② 이번엔 자세히 부탁해 보세요</h2>
+      <p class="sub">나에게 진짜 필요한 걸 떠올려 보세요. 선생님이 방탈출 🔗합치기를 만들 때처럼, 세 가지를 넣으면 AI가 훨씬 잘 알아들어요.</p>
+      <div class="lab">1. 무엇을 만들까?</div><textarea id="f_what" rows="1" placeholder="예: 영어 단어 암기 카드">${esc(d.what)}</textarea>
+      <div class="lab">2. 어떻게 되면 좋을까? (규칙·모양·느낌)</div><textarea id="f_how" rows="2" placeholder="예: 내가 단어와 뜻을 적어 넣으면 카드로 만들어 주고, 누르면 뒤집혀 뜻이 보이게. 외운 카드는 빼기">${esc(d.how)}</textarea>
+      <div class="lab">3. 꼭 넣을 것 / 빼고 싶은 것</div><textarea id="f_must" rows="1" placeholder="예: 새로고침해도 적은 단어가 남게, 섞기 버튼">${esc(d.must)}</textarea>
+      <div class="ex">아이디어: 암기 카드 · 방학 계획표 · 공부 타이머(뽀모도로) · 용돈 기록장 · 시험 D-day 계획 · 수행평가 체크리스트 · 수학 연습 문제 만들기 · 게임도 OK</div>
+      <div class="row" style="justify-content:flex-end;margin-top:16px;"><button class="btn main" id="b2" ${canBuild?'':'disabled'}>이대로 만들기</button></div>${lockMsg}
+      <div style="margin-top:16px;">${frameHtml()}</div>
+      <div class="nav"><button class="btn txt" id="prev">← 이전</button><button class="btn ${vers.length>1?'main':''}" id="next" ${vers.length>1?'':'disabled'}>다음: 고쳐서 완성하기 →</button></div></div></div>`;
+  } else if(step === 2){
+    h = `<div class="card"><div class="band"></div><div class="in"><h2>③ 해 보고, 고쳐 달라고 해서 완성하기</h2>
+      <p class="sub">직접 해 보고 마음에 안 드는 곳을 말해 주세요. 왜 고치는지도 한 마디 붙이면 더 좋아요.</p>
+      <div class="stage"><div>${frameHtml()}</div>
+      <div><div class="lab" style="margin-top:0;">고쳐 달라는 말</div><textarea id="f_fix" rows="3" placeholder="예: 날짜별로 보고 싶어서, 요일마다 칸을 나눠 줘">${esc(d.fix)}</textarea>
+        <div class="chips">${['버튼이 안 눌려요, 고쳐 줘','적은 내용이 남게 해 줘','글자를 더 크게','색과 모양을 더 귀엽게'].map(t=>`<button data-fx="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <div class="row" style="justify-content:flex-end;margin-top:8px;"><button class="btn main" id="b3" ${canBuild && vers.length?'':'disabled'}>고쳐 줘</button></div>${lockMsg}
+        <div class="lab">판 바꾸기 <span class="sub">(누르면 그 판으로 돌아가요)</span></div>
+        <div class="vers">${vers.map((v,i)=>`<button data-v="${i}" class="${i===cur?'sel':''}">${i+1}</button>`).join('')}</div>
+        <div class="hist">${vers.map((v,i)=>`<div><b>${i+1}판</b> ${esc(v.q)}</div>`).join('')}</div>
+        <div class="sub" style="margin-top:8px;">남은 만들기 ${Math.max(0,left)} / ${BUILD_LIMIT}</div></div></div>
+      <div class="nav"><button class="btn txt" id="prev">← 이전</button><button class="btn main" id="next">다음: 갤러리에 내기 →</button></div></div></div>`;
+  } else {
+    h = `<div class="card"><div class="band"></div><div class="in"><h2>④ 갤러리에 내고 친구 작품 써 보기</h2>
+      <p class="sub">지금 고른 판(${cur+1}판)이 갤러리에 올라가요. 번호·이름은 안 보여요.</p>
+      <div class="lab">작품 이름</div><input type="text" id="f_title" maxlength="30" placeholder="예: 3초 영단어 카드" value="${esc(d.title)}">
+      <div class="lab">✋ 내가 정한 것</div><textarea id="f_mine" rows="1" placeholder="예: 뒤집는 카드, 외운 카드 빼기, 섞기">${esc(d.mine)}</textarea>
+      <div class="lab">🤖 AI가 한 것</div><textarea id="f_ai" rows="1" placeholder="예: 화면 디자인, 코드 짜기, 뒤집히는 움직임">${esc(d.ai)}</textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:16px;">${sent?'<span style="color:#2e7d32;font-weight:bold;font-size:14px;">✓ 냈어요 — 고쳐서 다시 내도 돼요</span>':''}<button class="btn ok" id="b4">갤러리에 내기</button></div><div id="gm" class="warn"></div>
+      <div class="nav"><button class="btn txt" id="prev">← 이전</button><span></span></div></div></div>
+      <div class="card"><div class="band"></div><div class="in"><h2>🖼 우리 반 갤러리</h2><p class="sub">▶ 써 보기로 친구 작품을 직접 써 보고 👍(한 사람 하나) — 친구 작품에 적은 건 저장 안 돼요</p><div class="gal" id="galList"></div></div></div>`;
+  }
+  $('main').innerHTML = h;
+  const fr = $('fr'); if(fr) fr.srcdoc = wrapHtml(vers[cur].html, toolData);
+  bind(); if(step === 3) paintGal();
+}
+function bind(){
+  const on = (id, f) => { const el = $(id); if(el) el.onclick = f; };
+  on('next', () => { step++; lastErr = ''; render(); window.scrollTo(0,0); });
+  on('prev', () => { step--; lastErr = ''; render(); window.scrollTo(0,0); });
+  on('b1', () => { keep(); if(d.q1.trim()) build(d.q1.trim(), ''); });
+  on('b2', () => { keep(); if(!d.what.trim() || !d.how.trim()) return say('1번과 2번은 꼭 써 주세요.');
+    build(`무엇을: ${d.what.trim()}\n어떻게: ${d.how.trim()}${d.must.trim() ? '\n꼭 넣을 것/뺄 것: ' + d.must.trim() : ''}`, ''); });
+  on('b3', () => { keep(); if(d.fix.trim()) build(d.fix.trim(), vers[cur].html); });
+  on('errFix', () => { d.fix = `화면에 이런 오류가 나요. 고쳐 줘: ${lastErr}`; if(step !== 2){ step = 2; } render(); });
+  document.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { keep(); d.fix = b.dataset.fx; render(); });
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { cur = +b.dataset.v; lastErr = ''; render(); });
+  on('b4', submit);
+}
+function say(t){ const m = document.querySelector('.warn') || $('gm'); alert0(t); }
+function alert0(t){ let m = $('sayBox'); if(!m){ m = document.createElement('div'); m.id = 'sayBox'; m.className = 'err'; const c = document.querySelector('#main .in'); c && c.insertBefore(m, c.children[2] || null); } m.textContent = t; }
+
+async function build(q, prev){
+  if(busy) return;
+  for(const [re, what] of PII) if(re.test(q)) return alert0(`${what}처럼 보이는 내용이 있어요. 빼고 다시 부탁해 주세요.`);
+  busy = true; lastErr = ''; render();
+  let j = {};
+  try{
+    const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'build', message: q, prev }) });
+    j = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error(j.error || 'AI 연결 오류');
+  }catch(e){ busy = false; render(); alert0('AI 연결이 잠깐 안 돼요. 다시 눌러 주세요.'); return; }
+  busy = false;
+  if(!j.html){ render(); alert0(j.note || '이번엔 화면을 못 만들었어요. 조금 다르게 부탁해 볼까요?'); return; }
+  const v = { q: q.slice(0, 600), html: j.html, note: j.note || '', ts: Date.now(), ms: j.ms || 0, tok: j.usage ? (j.usage.totalTokenCount || 0) : 0 };
+  vers.push(v); cur = vers.length - 1;
+  if(step === 2) d.fix = '';
+  if(!PREVIEW) db.ref(`${base()}/build/${me.n}/v/${vers.length - 1}`).set(v).catch(() => {});
+  render();
+}
+window.addEventListener('message', e => {
+  if(e.data && e.data.aimakeSave && $('fr') && e.source === $('fr').contentWindow){ const s = JSON.stringify(e.data.aimakeSave);
+    if(s.length > 20000) return; toolData = JSON.parse(s); clearTimeout(saveT); if(!PREVIEW) saveT = setTimeout(() => db.ref(`${base()}/build/${me.n}/data`).set(toolData).catch(()=>{}), 800); return; }
+  if(e.data && e.data.aimakeErr && !lastErr){ lastErr = e.data.aimakeErr; render(); } });
+
+async function submit(){
+  keep(); const m = $('gm'); const sayG = t => { m.textContent = t; };
+  if(cur < 0) return sayG('먼저 작품을 만들어 주세요.');
+  if(!d.title.trim() || !d.mine.trim() || !d.ai.trim()) return sayG('작품 이름과 두 줄을 모두 써 주세요.');
+  for(const [re, what] of PII) if(re.test(d.title + ' ' + d.mine + ' ' + d.ai)) return sayG(`${what}처럼 보이는 내용이 있어요. 빼고 다시 내 주세요.`);
+  const rec = { title: d.title.trim().slice(0,30), mine: d.mine.trim().slice(0,200), ai: d.ai.trim().slice(0,200), html: vers[cur].html, v: cur + 1, ts: Date.now() };
+  if(PREVIEW){ gal['0'] = Object.assign({ likes:{} }, rec); sent = gal['0']; render(); return; }
+  if(sent && sent.likes) rec.likes = sent.likes;
+  await db.ref(`${base()}/gal/${me.n}`).set(rec);
+}
+function myNo(){ return PREVIEW ? '0' : me.n; }
+function paintGal(){
+  const el = $('galList'); if(!el) return; const voter = myNo();
+  const ks = Object.keys(gal).filter(k => gal[k] && gal[k].html).sort((a,b) => (gal[b].ts||0) - (gal[a].ts||0));
+  el.innerHTML = ks.length ? ks.map(k => { const r = gal[k], n = Object.keys(r.likes||{}).length, on = r.likes && r.likes[voter];
+    return `<div class="gi"><b>${esc(r.title)}</b>${k===voter?'<span class="sub">내 작품</span>':''}<div class="two">✋ ${esc(r.mine)}<br>🤖 ${esc(r.ai)}</div>
+      <div class="row"><button class="btn main" data-play="${k}">▶ 써 보기</button>${k===voter?'':`<button class="like ${on?'on':''}" data-lk="${k}">👍 ${n}</button>`}</div></div>`; }).join('') : '<div class="sub">아직 낸 작품이 없어요.</div>';
+  el.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { const r = gal[b.dataset.play]; $('playT').textContent = r.title; $('playF').srcdoc = wrapHtml(r.html, {}); $('play').style.display = 'block'; });
+  el.querySelectorAll('[data-lk]').forEach(b => b.onclick = async () => { const k = b.dataset.lk;
+    if(PREVIEW){ const L = gal[k].likes = gal[k].likes || {}; L[voter] ? delete L[voter] : (L[voter] = 1); paintGal(); return; }
+    const mine = Object.keys(gal).find(x => gal[x] && gal[x].likes && gal[x].likes[voter]);
+    if(mine && mine !== k) await db.ref(`${base()}/gal/${mine}/likes/${voter}`).remove();
+    const r = db.ref(`${base()}/gal/${k}/likes/${voter}`); if(gal[k].likes && gal[k].likes[voter]) await r.remove(); else await r.set(1); });
+}
+$('playClose').onclick = () => { $('play').style.display = 'none'; $('playF').srcdoc = ''; };
+$('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
+(function init(){
+  if(PREVIEW){ $('pvBar').style.display = ''; me = { c:'0', n:'0' }; start(); return; }
+  try{ me = JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){ me = null; }
+  if(me && me.c && me.n) start(); else loginView();
+})();
+</script>
+<script src="sdash.js"></script>
+</body>
+</html>

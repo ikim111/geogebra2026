@@ -5,9 +5,15 @@
     },
     "api/spell-check.js": {
       "maxDuration": 60
+    },
+    "api/chat-help.js": {
+      "maxDuration": 90
     }
   },
   "rewrites": [
-    { "source": "/api/report-:fn(best|evidence|grade|review|rubric)", "destination": "/api/report?fn=:fn" }
+    {
+      "source": "/api/report-:fn(best|evidence|grade|review|rubric)",
+      "destination": "/api/report?fn=:fn"
+    }
   ]
 }
