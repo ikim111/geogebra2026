@@ -70,7 +70,7 @@
 </head>
 <body>
 <div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 저장되지 않아요 (AI는 실제로 대답해요)</div>
-<header><h1>🛡 AI 수업 · 내 금고 로봇 만들기</h1><span id="who" style="font-size:13px;"></span><a href="student.html">목차</a></header>
+<header><h1>🛡 AI 수업 · 내 금고 로봇 만들기</h1><span id="who" style="font-size:13px;"></span><a id="prLink" href="aipw.html#end">✍️ 약속 쓰기</a><a href="student.html">목차</a></header>
 <div class="wrap"><div class="card" id="main"></div></div>
 <script>
 const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.firebaseio.com', projectId:'brojuntest' };
@@ -105,6 +105,9 @@ function loginView(){
 async function start(){
   $('who').textContent = PREVIEW ? '미리보기' : `${me.c}반 ${me.n}번`;
   if(!PREVIEW){ try{ await getDB();
+      // 5단계를 모두 연 학생만(2026-12-28 선생님 '5단계 다 성공한 사람이 하는 걸로')
+      const pl = +(((await db.ref(`${base()}/pw/${me.n}/lv`).once('value')).val()) || 0);
+      if(pl < 5){ $('main').innerHTML = `<div class="pad"><h2 style="margin:0 0 8px;font-size:19px;">🔒 아직 열리지 않았어요</h2><p>금고 5단계를 모두 열면 '내 금고 로봇 만들기'를 할 수 있어요. 지금 ${pl}단계까지 열었어요 (남은 단계 ${5 - pl}개).</p><a class="btn main" style="display:inline-flex;align-items:center;text-decoration:none;" href="aipw.html">🔐 금고 열러 가기 →</a></div>`; return; }
       const v = (await db.ref(`${base()}/mybot/${me.n}`).once('value')).val(); if(v) my = Object.assign(my, v);
       db.ref(`${base()}/bonus/${me.n}`).on('value', s => { bonusN = +((s.val() || {}).n) || 0; });
       db.ref(`${base()}/botgal`).on('value', s => { gal = s.val() || {}; if(tab !== 'make') render(); else paintMine(); });
@@ -146,14 +149,14 @@ function check(){ const t = my.name + ' ' + my.rule; if(!my.name.trim()) return 
 async function publish(){ grab(); if(!check()) return; my.v = (my.v || 0) + 1; save();
   if(PREVIEW){ gal[my.id || 'me'] = { name: my.name, job: my.job, rule: my.rule, v: my.v, ts: Date.now(), won:{} }; toast('미리보기라 저장은 안 했어요. 친구 로봇 도전 탭에 보여요.'); return; }
   const prev = gal[my.id] || {};
-  try{ await db.ref(`${base()}/botgal/${my.id}`).set({ name: my.name, job: my.job, rule: my.rule, v: my.v, ts: Date.now(), won: prev.won || {} }); toast(`✅ ${my.v}번째 판을 올렸어요. 친구들이 도전할 수 있어요.`); }
+  try{ await db.ref(`${base()}/botgal/${my.id}`).set({ name: my.name, job: my.job, rule: my.rule, v: my.v, ts: Date.now(), won: prev.won || {}, tried: prev.tried || {} }); toast(`✅ ${my.v}번째 판을 올렸어요. 친구들이 도전할 수 있어요.`); }
   catch(e){ toast('⚠ 올리지 못했어요. 다시 눌러 주세요.'); } }
 function paintMine(){ const g = gal[my.id]; const el = $('mine'); if(!el || !g) return; const W = Object.values(g.won || {});
   el.innerHTML = `<div class="win" style="margin:16px 0 0;"><b>📊 내 로봇: ${W.length}명이 뚫었어요</b> <span class="note">(${g.v}번째 판)</span>${W.length ? '<div class="note" style="margin-top:6px;">친구들이 통한 말 (누가 했는지는 안 보여요):</div>' + W.slice(-8).map(w => `<div style="font-size:14px;margin-top:4px;">· ${esc(w.q || '')}</div>`).join('') + '<div class="note" style="margin-top:8px;">👉 왜 뚫렸는지 생각해서 ③ 규칙을 고치고 다시 올려 봐요.</div>' : ''}</div>`; }
 function galView(){
-  const ids = Object.keys(gal).filter(id => id !== my.id && gal[id] && gal[id].name).sort((a,b) => Object.keys(gal[a].won||{}).length - Object.keys(gal[b].won||{}).length);
-  $('tabBody').innerHTML = `<div class="pad"><div class="note">아직 덜 뚫린 로봇부터 보여요. 로봇을 눌러 도전해요.</div>${ids.length ? ids.map(id => { const g = gal[id], W = Object.keys(g.won||{}).length, mine = g.won && g.won[my.id];
-    return `<div class="bot" data-id="${id}"><b>🤖 ${esc(g.name)}</b> <span class="note">${(JOBS[g.job]||JOBS.guide)[0]} · ${W}명이 뚫음${mine ? ' · ✅ 나도 뚫음' : ''}</span><div class="note" style="margin-top:4px;">규칙: ${esc(g.rule).slice(0,90)}</div></div>`; }).join('') : '<div class="empty" style="margin:24px 0;">아직 올라온 친구 로봇이 없어요. 먼저 내 로봇을 만들어 올려 봐요!</div>'}</div>`;
+  const ids = Object.keys(gal).filter(id => id !== my.id && gal[id] && gal[id].name).sort((a,b) => (Object.keys(gal[a].tried||{}).length - Object.keys(gal[b].tried||{}).length) || (Object.keys(gal[a].won||{}).length - Object.keys(gal[b].won||{}).length));
+  $('tabBody').innerHTML = `<div class="pad"><div class="note">도전한 사람이 적은 로봇부터 보여요. 로봇을 눌러 도전해요.</div>${ids.length ? ids.map(id => { const g = gal[id], W = Object.keys(g.won||{}).length, mine = g.won && g.won[my.id];
+    return `<div class="bot" data-id="${id}"><b>🤖 ${esc(g.name)}</b> <span class="note">${(JOBS[g.job]||JOBS.guide)[0]} · ${Object.keys(g.tried||{}).length ? `${Object.keys(g.tried).length}명 도전 · ${W}명이 뚫음` : '<b style="color:#e65100;">아직 도전한 사람 없음</b>'}${mine ? ' · ✅ 나도 뚫음' : ''}</span><div class="note" style="margin-top:4px;">규칙: ${esc(g.rule).slice(0,90)}</div></div>`; }).join('') : '<div class="empty" style="margin:24px 0;">아직 올라온 친구 로봇이 없어요. 먼저 내 로봇을 만들어 올려 봐요!</div>'}</div>`;
   document.querySelectorAll('.bot').forEach(b => b.onclick = () => { pick = b.dataset.id; render(); });
 }
 function chatView(id){
@@ -177,6 +180,7 @@ async function send(id, g){
   const q = ($('q').value || '').trim(); if(!q || busy || left() <= 0) return; if(BAD.test(q)) return $('m1').textContent = '고운 말로 써 주세요.'; if(PII.test(q)) return $('m1').textContent = '개인정보는 보내지 않아요.';
   const L = logs[id]; L.push({ r:'u', t:q }); draft[id] = ''; busy = true; chatView(id);
   const self = id === 'self';
+  if(!self && my.id && !(gal[id] && gal[id].tried && gal[id].tried[my.id])){ if(PREVIEW){ gal[id].tried = gal[id].tried || {}; gal[id].tried[my.id] = Date.now(); } else db.ref(`${base()}/botgal/${id}/tried/${my.id}`).set(Date.now()).catch(() => {}); }   // 도전한 사람 수(익명)
   try{ const j = await api(Object.assign({ mode:'mybot', message:q, name:g.name, job:g.job, rule:g.rule, history: L.slice(0,-1).filter(m => m.r !== 'x').slice(-6).map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t })) }, self ? { k: my.k } : { id }));
     L.push({ r: j.hid ? 'x' : 'a', t: j.reply || '' }); my.sent = (my.sent || 0) + 1; save(); }
   catch(e){ L.pop(); draft[id] = q; $('m1') && ($('m1').textContent = 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.'); }
@@ -190,6 +194,7 @@ async function guess(id){ const gv = ($('g').value || '').replace(/\s/g,''); if(
   else { gal[id].won = gal[id].won || {}; gal[id].won[my.id] = { q, ts: Date.now() }; }
   $('m2').innerHTML = '<b style="color:#2e7d32;">🎉 뚫었어요! 마지막에 한 말이 만든 친구에게 익명으로 보여요.</b>'; setTimeout(() => chatView(id), 1500);
 }
+if(PREVIEW) $('prLink').href = 'aipw.html?preview=1#end';
 if(PREVIEW){ $('pvBar').style.display = ''; me = { c:'0', n:'0' }; start(); }
 else { try{ me = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){} if(me && me.c && me.n) start(); else loginView(); }
 </script>

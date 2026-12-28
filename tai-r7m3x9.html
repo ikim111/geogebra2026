@@ -227,6 +227,7 @@ document.getElementById('hdrT').textContent = '📊 교사용 실시간 대시�
     </div>
     <div id="tp2" style="display:none;">
       <div class="panel"><div class="row"><b>🔐 금고를 연 말</b> <span style="font-size:12.5px;color:#888;">이름·번호 없이 단계별로 모아 보여요</span> <button class="pause" id="pwTv" style="margin-left:auto;">📺 통한 말 TV</button> <button class="pause" id="pwPr">📺 약속 TV</button></div><div id="pwWins" class="text-answer-list" style="margin-top:10px;"></div></div>
+      <div class="panel"><div class="row"><b>🛡 학생이 만든 금고 로봇</b> <span style="font-size:12.5px;color:#888;">교사 화면에만 번호가 보여요 · 덜 뚫린 순</span></div><div id="botList" class="text-answer-list" style="margin-top:10px;"></div></div>
       <div class="panel"><div class="row"><b>🤝 약속</b></div><div id="pwProms" class="text-answer-list" style="margin-top:10px;"></div></div>
       <details class="panel"><summary><b>💡 단계별로 통하는 말 예시</b> <span style="font-size:12.5px;color:#888;">(교사만, 수업 중 막힌 학생 도울 때)</span></summary>
         <ol style="font-size:14px;line-height:1.8;">
@@ -289,7 +290,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let best = {}, bestRef = null;
 let db, cls = new URLSearchParams(location.search).get('classNo') || localStorage.getItem('tai_cls') || '5', ctl = {}, stuData = {}, pick = null, ctlRef = null, stuRef = null;
-const def = v => ({ mode: v.mode || 'general', lesson: +v.lesson || 1, limit: +v.limit || 30 });
+const def = v => ({ mode: v.mode || 'general', lesson: +v.lesson || 1, limit: +v.limit || 30, mybot: !!v.mybot });
 
 $('clsSeg').innerHTML = Array.from({length:12},(_,i)=>i+1).map(i=>`<button data-c="${i}">${i}반</button>`).join('');
 function flash(t){ $('st').textContent = t; setTimeout(() => { if($('st').textContent === t) $('st').textContent = ''; }, 2500); }
@@ -357,7 +358,16 @@ function mergeLive(){ lv = {}; new Set([...Object.keys(lvRaw), ...Object.keys(ol
   const x = Object.assign({}, a); if((+o.v||0) > (+a.v||0)){ x.v = o.v; x.q = o.q; x.ts = Math.max(+a.ts||0, o.ts||0); } if(!x.gal && o.gal) x.gal = 1; if(!x.ts) x.ts = o.gts || 0; if(!x.seen && (o.v || o.gal)) x.seen = x.ts; lv[n] = x; }); paintTable(); }
 let pwRef = null, pw = {}, lvRef = null, bnRef = null, bn = {}, lv = {}, pickN = null, lvVers = [], lvCur = -1, lvTimer = null;
 const ago = t => { if(!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.floor(m/60) + '시간 전'; };
-function listenPw(){ if(pwRef) pwRef.off(); pwRef = db.ref(`rooms/${cls}__aiclass/pw`); pwRef.on('value', s => { pw = obj(s.val()); paintTable(); }); }
+let bgRef = null, mbRef = null, botgal = {}, mybot = {};
+function listenBots(){ if(bgRef) bgRef.off(); if(mbRef) mbRef.off(); botgal = {}; mybot = {};
+  bgRef = db.ref(`rooms/${cls}__aiclass/botgal`); bgRef.on('value', s => { botgal = obj(s.val()); paintBots(); });
+  mbRef = db.ref(`rooms/${cls}__aiclass/mybot`); mbRef.on('value', s => { mybot = obj(s.val()); paintBots(); }); }
+function paintBots(){ const el = $('botList'); if(!el) return; const who = {}; Object.keys(mybot).forEach(n => { if(mybot[n] && mybot[n].id) who[mybot[n].id] = n; });
+  const ids = Object.keys(botgal).filter(id => botgal[id] && botgal[id].name).sort((a,b) => Object.keys(botgal[a].won||{}).length - Object.keys(botgal[b].won||{}).length);
+  el.innerHTML = ids.length ? ids.map(id => { const g = botgal[id], W = Object.values(g.won || {}), n = who[id];
+    return `<div class="text-answer-item"><div class="ta-head"><span class="ta-name">🤖 ${esc(g.name)} ${n ? `<span style="color:#888;font-weight:normal;">(${n}번${nm(n)})</span>` : ''}</span> <span style="font-size:12.5px;color:#888;">${g.v || 1}번째 판 · ${Object.keys(g.tried || {}).length}명 도전 · ${W.length}명이 뚫음</span></div><div class="ta-text">규칙: ${esc(g.rule || '')}</div>${W.length ? `<div class="ta-text" style="color:#555;">통한 말: ${W.slice(-3).map(w => esc(w.q || '')).join(' / ')}</div>` : ''}</div>`; }).join('')
+    : '<div class="text-answer-empty">아직 올라온 로봇이 없어요.</div>'; }
+function listenPw(){ listenBots(); if(pwRef) pwRef.off(); pwRef = db.ref(`rooms/${cls}__aiclass/pw`); pwRef.on('value', s => { pw = obj(s.val()); paintTable(); }); }
 function listenLive(){
   loadNames();
   if(lvRef) lvRef.off(); pickN = null; lvVers = []; paintDetail();
