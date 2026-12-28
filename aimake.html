@@ -135,6 +135,7 @@ const qs = new URLSearchParams(location.search);
 const PREVIEW = qs.get('preview') === '1';
 const KEY = 'ggb_aiclass_v1';
 const BUILD_LIMIT = 25;
+let bonusN = 0, reqTs = 0;   // 🙋 선생님이 더 준 기회 bonus/{번호}={n,ts} (t22 aiBonus와 같은 방식, 2026-12-28)
 const $ = id => document.getElementById(id);
 /* ⏎ 2026-12-28 선생님 요청: 엔터 = 보내기, Shift+엔터 = 줄바꿈. 한글 조합 중 엔터는 조합이 끝난 뒤 한 번만 보냄(0.5초 안 두 번 막기), 디벗(안드로이드) 자판은 줄바꿈 입력을 보내기로 바꿈 */
 function enterSend(ta, fn){ if(!ta || ta.dataset.es) return; ta.dataset.es = '1'; let pend = false, last = 0, shift = false;
@@ -186,7 +187,9 @@ async function start(){
       const v = (await db.ref(`${base()}/build/${me.n}/v`).once('value')).val() || {};
       vers = (Array.isArray(v) ? v : Object.keys(v).sort((a,b)=>+a-+b).map(k => v[k])).filter(Boolean); cur = vers.length - 1;
       toolData = (await db.ref(`${base()}/build/${me.n}/data`).once('value')).val() || {};
+      setTimeout(liveSum, 1500);
       db.ref(`${base()}/control`).on('value', s => { ctl = s.val() || { mode:'general' }; paintSend(); });
+      db.ref(`${base()}/bonus/${me.n}`).on('value', s => { const b = s.val() || {}; bonusN = +b.n || 0; if((+b.ts||0) >= reqTs) reqTs = 0; paintSend(); });
       db.ref(`${base()}/gal`).on('value', s => { const g = s.val() || {}; gal = Array.isArray(g) ? Object.assign({}, g) : g; sent = gal[me.n] || null; paintGal(); });
     }catch(e){ $('main').innerHTML = `<div style="padding:24px;">연결이 안 돼요. 새로고침해 주세요.</div>`; return; }
   }
@@ -236,11 +239,14 @@ function paintLog(){
   $('tip').textContent = vers.length === 1 ? '💡 처음 결과와 무엇이 달라지는지 비교해 보세요' : vers.length >= 2 ? '💡 써 보고 불편한 점을 말해요. "왜"도 붙이면 더 좋아요' : '';
 }
 function paintSend(){
-  const off = !PREVIEW && ctl.mode === 'off', left = BUILD_LIMIT - vers.length;
+  const off = !PREVIEW && ctl.mode === 'off', left = BUILD_LIMIT + bonusN - vers.length;
   if($('sendBtn')) $('sendBtn').disabled = busy || off || left <= 0;
-  if($('cnt')) $('cnt').textContent = off ? '🔒 지금은 만들기가 닫혀 있어요' : left <= 0 ? '만들기 횟수를 다 썼어요' : `남은 부탁 ${left}번`;
+  if($('cnt')){ if(off || left > 0){ $('cnt').textContent = off ? '🔒 지금은 만들기가 닫혀 있어요' : `남은 부탁 ${left}번`; }
+    else { $('cnt').innerHTML = reqTs ? '⏳ 요청했어요 — 선생님이 허락하면 다시 부탁할 수 있어요' : '부탁 횟수를 다 썼어요 <button class="btn" id="reqBtn" style="border-color:#7b1fa2;color:#7b1fa2;">🙋 선생님께 기회 더 요청하기</button>';
+      const rb = $('reqBtn'); if(rb) rb.onclick = askMore; } }
   if($('msg')) $('msg').placeholder = vers.length ? '고쳐 달라고 하거나, 질문에 답하기' : '예: 공부 도구 만들어 줘';
 }
+function askMore(){ reqTs = Date.now(); if(!PREVIEW && db) db.ref(`${base()}/live/${me.n}/req`).set(reqTs).catch(()=>{}); paintSend(); }
 function frame(id, v, data){ return v && v.html ? `<iframe id="${id}" sandbox="allow-scripts" title="도구 화면"></iframe>` : `<div class="empty">아직 비어 있어요.<br>왼쪽에서 AI에게 부탁하면 여기에 도구가 생겨요 ✨</div>`; }
 function paintStage(){
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
@@ -261,6 +267,8 @@ function paintStage(){
 }
 function pick(i){ if(busy || typing) return; cur = i; lastErr = ''; paintStage(); }
 
+/* 👀 교사 실시간 보기(2026-12-28 선생님 '애들이 하는 거 실시간으로'): 가벼운 요약만 live/{번호}={v,q,ts,gal} (html은 안 넣음) */
+function liveSum(){ if(PREVIEW || !db || !me) return; const last = vers[vers.length-1]; db.ref(`${base()}/live/${me.n}`).update({ v: vers.length, q: last ? String(last.q||'').slice(0,80) : '', ts: last ? (last.ts||Date.now()) : 0, seen: Date.now(), gal: sent ? 1 : 0 }).catch(()=>{}); }
 async function send(q){
   q = String(q||'').trim(); if(!q || busy) return;
   for(const [re, what] of PII) if(re.test(q)) return sysSay(`${what}처럼 보이는 내용이 있어요. 빼고 다시 부탁해 주세요.`);
@@ -278,7 +286,7 @@ async function send(q){
   clearInterval(waitT); busy = false;
   if(j.err || !j.html){ paintLog(); paintStage(); paintSend(); sysSay(j.err ? 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.' : (j.note || '이번엔 못 만들었어요. 조금 다르게 부탁해 볼까요?')); $('msg').value = draftMsg = q; return; }
   const v = { q: q.slice(0, 600), html: j.html, note: j.note || '', ask: j.ask || '', ts: Date.now(), ms: j.ms || (Date.now()-t0), tok: j.usage ? (j.usage.totalTokenCount || 0) : 0 };
-  vers.push(v); cur = vers.length - 1;
+  vers.push(v); cur = vers.length - 1; liveSum();
   if(!PREVIEW) db.ref(`${base()}/build/${me.n}/v/${vers.length - 1}`).set(v).catch(() => {});
   paintLog(); paintSend(); typeCode(v.html);
 }
@@ -307,7 +315,7 @@ $('gSend').onclick = async () => {
   const rec = { title: t.slice(0,30), mine: mi.slice(0,200), ai: ai.slice(0,200), html: vers[cur].html, v: cur + 1, ts: Date.now() };
   if(PREVIEW){ gal['0'] = Object.assign({ likes:{} }, rec); sent = gal['0']; paintGal(); return; }
   if(sent && sent.likes) rec.likes = sent.likes;
-  await db.ref(`${base()}/gal/${me.n}`).set(rec); m.textContent = '';
+  await db.ref(`${base()}/gal/${me.n}`).set(rec); m.textContent = ''; sent = rec; liveSum();
 };
 /* 💬 1부 소감(2026-12-28 선생님 '1부에도 간단한 소감'): rooms/{반}__aiclass/feel1/{번호}={t,ts}, 갤러리와 따로(친구에겐 안 보임) */
 let feelLoaded = false;

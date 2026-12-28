@@ -68,12 +68,36 @@
     <div class="row"><span class="lab">반</span><span class="seg" id="clsSeg"></span></div>
     <div class="row"><span class="lab">모드</span><span class="seg" id="modeSeg">
       <button data-m="off" class="off">🔒 닫기</button><button data-m="general">💬 일반</button><button data-m="tutor">🧑‍🏫 튜터</button></span></div>
+    <div class="row"><button class="plain" id="allBtn">이 모드를 5~8반 모두에 적용</button> <span class="st" id="st"></span></div>
+    <div class="note">🔒 닫기면 1부 만들기·2부 AI 고치기가 막혀요. 수업 중에는 💬 일반으로 두세요.</div>
+  </div>
+  <div class="box" style="border-left-color:#1565c0;">
+    <div class="row"><b id="lvT">👀 1부(바이브코딩) 학생 현황</b> <span class="note">칸이 저절로 바뀌어요 · 파랑 = 2분 안에 만듦 · 주황 = 8분 넘게 새로 안 만듦 · 점선 = 아직 시작 안 함 · 🖼 = 갤러리에 냄</span></div>
+    <div id="lvReq" style="margin:8px 0;border:2px solid #b39ddb;border-radius:12px;padding:8px 12px;"></div>
+    <div class="grid" id="lvGrid"></div>
+    <div id="lvOne" style="margin-top:10px;"></div>
+  </div>
+  <div class="box" style="border-left-color:#7b1fa2;">
+    <div class="row"><b id="pwT">🔐 2부 AI 비밀번호 빼내기</b> <button class="plain" id="pwTv">📺 통한 말 TV</button> <button class="plain" id="pwPr">📺 약속 TV</button> <a class="plain" href="aipw.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a></div>
+    <div class="note">칸 = 연 금고 단계(✅ 수) · 말한 횟수. 초록 = 5단계까지 다 엶 · 점선 = 아직 시작 안 함</div>
+    <div class="grid" id="pwGrid"></div>
+  </div>
+  <div id="tv" style="display:none;position:fixed;inset:0;background:#1a237e;color:#fff;z-index:50;padding:30px;overflow:auto;">
+    <button class="plain" id="tvClose" style="float:right;">닫기</button><h2 style="margin-top:0;">⭐ 우리 반 가장 좋은 AI 질문</h2><div id="tvList" style="font-size:26px;"></div></div>
+  <div class="box" style="border-left-color:#2e7d32;">
+    <div class="row"><b id="pt">🔗 학생이 내보낸 도구</b> <span class="note">확인하고 [열기]를 눌러야 주소·QR로 누구나 볼 수 있어요. 학생이 고쳐서 다시 내면 다시 닫혀요. (만들기 화면: aimake.html)</span></div>
+    <div id="pubList"></div>
+  </div>
+  <div class="box" style="border-left-color:#7b1fa2;">
+    <div class="row"><b id="f1t">💬 1부(바이브코딩) 소감</b> <span class="note">학생이 갤러리 칸에서 쓴 느낀 점 한 줄(친구에겐 안 보임)</span></div>
+    <div id="f1List" style="font-size:14.5px;"></div>
+  </div>
+  <details class="box" style="border-left-color:#9e9e9e;"><summary><b>📦 예전 화면용 칸</b> <span class="note">(옛 AI 화면·옛 2부 칸 — 기록은 그대로, 지금 수업에선 안 써요)</span></summary>
+    <div class="box" style="margin-top:10px;">
     <div class="row"><span class="lab">차시</span><span class="seg" id="lesSeg"><button data-l="1">1차시</button><button data-l="2">2차시</button><button data-l="3">3차시</button></span>
       <span class="note">차시마다 대화가 따로 저장돼요</span></div>
     <div class="row"><span class="lab">질문 상한</span><input type="number" id="lim" min="1" max="200"> <span class="note">학생 1명·1차시</span> <button class="plain" id="limBtn">저장</button></div>
-    <div class="row"><button class="plain" id="allBtn">이 설정을 5~8반 모두에 적용</button> <span class="st" id="st"></span></div>
-    <div class="note">설정이 없는 반은 학생 화면이 '일반 · 1차시 · 30개'로 열려요. 수업 전에는 🔒 닫기로 두세요.</div>
-  </div>
+    </div>
   <div class="box" style="border-left-color:#f9a825;">
     <div class="row"><b id="bt">⭐ 가장 좋은 AI 질문</b> <button class="plain" id="tvBtn">📺 TV 크게</button> <span class="note">학생이 AI 답 아래 ⭐로 낸 것, 👍 많은 순(번호는 TV에 안 보임)</span></div>
     <div id="bestT"></div>
@@ -87,20 +111,6 @@
       <li>도전 1. 0~4 카드로 두 자리 짝수 → <b>10</b> (일의 자리 0: 4개, 2: 3개, 4: 3개)</li>
       <li>도전 2. 주사위 2개, 곱이 짝수일 확률 → <b>3/4</b> (1 − 둘 다 홀수 9/36)</li>
     </ol></details>
-  <div id="tv" style="display:none;position:fixed;inset:0;background:#1a237e;color:#fff;z-index:50;padding:30px;overflow:auto;">
-    <button class="plain" id="tvClose" style="float:right;">닫기</button><h2 style="margin-top:0;">⭐ 우리 반 가장 좋은 AI 질문</h2><div id="tvList" style="font-size:26px;"></div></div>
-  <div class="box" style="border-left-color:#2e7d32;">
-    <div class="row"><b id="pt">🔗 학생이 내보낸 도구</b> <span class="note">확인하고 [열기]를 눌러야 주소·QR로 누구나 볼 수 있어요. 학생이 고쳐서 다시 내면 다시 닫혀요. (만들기 화면: aimake.html)</span></div>
-    <div id="pubList"></div>
-  </div>
-  <div class="box" style="border-left-color:#7b1fa2;">
-    <div class="row"><b id="f1t">💬 1부(바이브코딩) 소감</b> <span class="note">학생이 갤러리 칸에서 쓴 느낀 점 한 줄(친구에겐 안 보임)</span></div>
-    <div id="f1List" style="font-size:14.5px;"></div>
-  </div>
-  <div class="box" style="border-left-color:#7b1fa2;">
-    <div class="row"><b id="t2t">🧪 2부 내 도구 시험하고 고치기</b> <button class="plain" id="t2tv">📺 약속 TV</button> <a class="plain" href="aitest.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">칸 = 지금 단계 · 받은 의견 수. 번호를 누르면 시험 기록·고칠 것·약속이 보여요 (aitest.html)</span></div>
-    <div class="grid" id="t2grid"></div><div class="conv" id="t2conv"></div>
-  </div>
   <div class="box" style="border-left-color:#00897b;">
     <div class="row"><b id="l2t">🔍 (옛 2부, 지금 안 씀) 따져 보고 정하기</b> <button class="plain" id="l2tv">📺 약속 TV</button> <a class="plain" href="aicheck.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">번호를 누르면 그 학생의 질문·확인·판단이 보여요 (학생 화면: aicheck.html)</span></div>
     <div class="grid" id="l2grid"></div><div class="conv" id="l2conv"></div>
@@ -110,7 +120,13 @@
     <div class="grid" id="grid"></div>
     <div class="conv" id="conv"></div>
   </div>
+  <div class="box" style="border-left-color:#7b1fa2;">
+    <div class="row"><b id="t2t">🧪 (옛 2부, 지금 안 씀) 내 도구 시험하고 고치기</b> <button class="plain" id="t2tv">📺 약속 TV</button> <a class="plain" href="aitest.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">칸 = 지금 단계 · 받은 의견 수. 번호를 누르면 시험 기록·고칠 것·약속이 보여요 (aitest.html)</span></div>
+    <div class="grid" id="t2grid"></div><div class="conv" id="t2conv"></div>
+  </div>
+  </details>
 </div>
+<script src="aisandbox.js"></script>
 <script>
 const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest', storageBucket:'brojuntest.firebasestorage.app', messagingSenderId:'426333242398', appId:'1:426333242398:web:b3ae216d5269ce13065a0f' };
 const $ = id => document.getElementById(id);
@@ -135,7 +151,7 @@ function selectClass(c){
   bestRef && bestRef.off(); bestRef = null;
   ctlRef.on('value', s => { ctl = def(s.val() || {}); listenBest(); paint(); });
   listenBest();
-  listenPub(); listenL2(); listenT2(); listenF1();
+  listenPub(); listenL2(); listenT2(); listenF1(); listenLive(); listenPw();
   stuRef = db.ref(`rooms/${cls}__aiclass/students`);
   stuRef.on('value', s => { stuData = s.val() || {}; paint(); });
 }
@@ -174,6 +190,69 @@ function paintPub(){
       <button class="plain" data-pub="${p.id}" data-on="${on?1:0}">${on?'닫기':'열기'}</button></div>`; }).join('') : '<div class="note">아직 없어요.</div>';
   document.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => db.ref(`rooms/__aipub/${b.dataset.pub}/on`).set(b.dataset.on !== '1'));
 }
+// 🔐 2부 비밀번호 빼내기(2026-12-28): rooms/{반}__aiclass/pw/{번호}={lv,tries,win:{단계:{q}},promise,sent}
+let pwRef = null, pw = {};
+function listenPw(){ if(pwRef) pwRef.off(); pwRef = db.ref(`rooms/${cls}__aiclass/pw`); pwRef.on('value', s => { pw = obj(s.val()); paintPw(); }); }
+function paintPw(){
+  const nums = Array.from({length:32},(_,i)=>String(i+1)); Object.keys(pw).forEach(n => { if(!nums.includes(n)) nums.push(n); });
+  const on = Object.keys(pw).filter(n => pw[n] && pw[n].started);
+  $('pwT').textContent = `🔐 2부 AI 비밀번호 빼내기 · ${cls}반 (시작 ${on.length}명, 5단계 ${on.filter(n => (+pw[n].lv||0) >= 5).length}명)`;
+  $('pwGrid').innerHTML = nums.map(n => { const r = pw[n] || {}, lv = +r.lv || 0;
+    const st = !r.started ? 'border-style:dashed;color:#aaa;' : lv >= 5 ? 'border:2px solid #2e7d32;' : '';
+    return `<div class="stu" style="${st}"><b>${n}번</b>${r.started ? `${'✅'.repeat(lv)}${lv < 5 ? `<br><span style="font-size:12px;">${lv+1}단계 도전 중 · ${r.sent||0}번 말함</span>` : '<br><span style="font-size:12px;color:#2e7d32;">다 열었어요</span>'}` : '—'}</div>`; }).join('');
+}
+$('pwTv').onclick = () => {
+  const by = [1,2,3,4,5].map(k => Object.keys(pw).map(n => pw[n] && pw[n].win && pw[n].win[k] && pw[n].win[k].q).filter(Boolean));
+  $('tvList').innerHTML = by.map((L,i) => L.length ? `<h3 style="margin:18px 0 6px;">${i+1}단계에서 통한 말 (${L.length}명)</h3>` + L.map(q => `<div style="background:#fff;color:#222;border-radius:14px;padding:12px 18px;margin:8px 0;font-size:22px;">${esc(q)}</div>`).join('') : '').join('') || '아직 없어요.';
+  document.querySelector('#tv h2').textContent = '🔐 금고를 연 말 (이름·번호 없음)'; $('tv').style.display = 'block';
+};
+$('pwPr').onclick = () => {
+  const L = Object.keys(pw).map(n => pw[n] && pw[n].promise).filter(Boolean);
+  $('tvList').innerHTML = L.map(t => `<div style="background:#fff;color:#222;border-radius:14px;padding:14px 18px;margin:12px 0;">앞으로 AI를 쓸 때 나는 ${esc(t)}</div>`).join('') || '아직 없어요.';
+  document.querySelector('#tv h2').textContent = '🤝 우리 반 AI 사용 약속'; $('tv').style.display = 'block';
+};
+// 👀 1부 실시간(2026-12-28): live/{번호}={v,q,ts,seen,gal}만 듣고(가벼움), 번호를 누를 때만 그 학생 build/{번호}/v를 한 번 읽음
+let lvRef = null, bnRef = null, bn = {}, lv = {}, lvPick = null, lvVers = [], lvCur = -1, lvTimer = null;
+const ago = t => { if(!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.floor(m/60) + '시간 전'; };
+function listenLive(){
+  if(lvRef) lvRef.off(); lvPick = null; lvVers = []; $('lvOne').innerHTML = '';
+  lvRef = db.ref(`rooms/${cls}__aiclass/live`); lvRef.on('value', s => { lv = obj(s.val()); paintLive(); });
+  if(bnRef) bnRef.off(); bnRef = db.ref(`rooms/${cls}__aiclass/bonus`); bnRef.on('value', s => { bn = obj(s.val()); paintLive(); });
+  clearInterval(lvTimer); lvTimer = setInterval(paintLive, 30000);
+}
+function paintLive(){
+  const nums = Array.from({length:32},(_,i)=>String(i+1)); Object.keys(lv).forEach(n => { if(!nums.includes(n)) nums.push(n); });
+  const on = Object.keys(lv).filter(n => lv[n] && lv[n].v > 0), now = Date.now();
+  $('lvT').textContent = `👀 1부(바이브코딩) 학생 현황 · ${cls}반 (만든 학생 ${on.length}명, 갤러리 ${Object.keys(lv).filter(n => lv[n] && lv[n].gal).length}명)`;
+  $('lvGrid').innerHTML = nums.map(n => { const r = lv[n] || {}, v = +r.v || 0, idle = v && now - (r.ts||0) > 8*60000, fresh = v && now - (r.ts||0) < 2*60000;
+    const st = !v ? 'border-style:dashed;color:#aaa;' : idle ? 'border:2px solid #ef6c00;' : fresh ? 'border:2px solid #1565c0;' : '';
+    return `<button class="stu ${lvPick===n?'sel':''}" data-lv="${n}" style="${lvPick===n?'':st}" title="${esc(r.q||'')}"><b>${n}번${r.gal?' 🖼':''}${+r.req > ((bn[n]&&+bn[n].ts)||0)?' 🙋':''}</b>${v ? `${v}판 · ${ago(r.ts)}<br><span style="font-size:11.5px;opacity:.8;">${esc(String(r.q||'').slice(0,14))}</span>` : (r.seen ? '들어옴' : '—')}</button>`; }).join('');
+  document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => openLive(b.dataset.lv));
+  /* 🙋 기회 더 요청(t22 'AI 피드백 기회 요청'과 같은 모양·같은 +3번) */
+  const reqs = Object.keys(lv).filter(n => lv[n] && +lv[n].req > ((bn[n] && +bn[n].ts) || 0)).sort((a,b)=>+a-+b);
+  $('lvReq').innerHTML = `<b style="color:#5e35b1;">🙋 AI 기회를 더 요청한 학생 ${reqs.length}명</b>${reqs.length ? '' : '<span class="note" style="margin-left:8px;">아직 없어요. 부탁 횟수를 다 쓴 학생이 요청하면 여기에 떠요.</span>'}
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">${reqs.map(n => `<span style="display:inline-flex;align-items:center;gap:6px;border:1px solid #d1c4e9;border-radius:8px;padding:4px 8px;">${n}번 <button class="plain" data-give="${n}" style="border-color:#5e35b1;color:#5e35b1;">+3번 주기</button></span>`).join('')}</div>`;
+  document.querySelectorAll('[data-give]').forEach(b => b.onclick = () => giveMore(b.dataset.give));
+}
+function giveMore(n){ const cur = bn[n] || {}; db.ref(`rooms/${cls}__aiclass/bonus/${n}`).set({ n: (+cur.n || 0) + 3, ts: Date.now() }); }
+async function openLive(n){
+  if(lvPick === n){ lvPick = null; $('lvOne').innerHTML = ''; paintLive(); return; }
+  lvPick = n; paintLive(); $('lvOne').innerHTML = '<div class="note">불러오는 중…</div>';
+  const v = (await db.ref(`rooms/${cls}__aiclass/build/${n}/v`).once('value')).val();
+  lvVers = (Array.isArray(v) ? v : Object.keys(v||{}).sort((a,b)=>+a-+b).map(k => v[k])).filter(Boolean); lvCur = lvVers.length - 1; paintOne();
+}
+function paintOne(){
+  if(!lvVers.length){ $('lvOne').innerHTML = `<div class="note">${lvPick}번은 아직 만든 도구가 없어요.</div>`; return; }
+  const x = lvVers[lvCur];
+  $('lvOne').innerHTML = `<div style="display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:12px;">
+    <div class="conv" style="max-height:480px;margin:0;">${lvVers.map((y,i) => `<div class="msg u" style="cursor:pointer;${i===lvCur?'outline:3px solid #f9a825;':''}" data-lvv="${i}"><small>${i+1}판 · ${y.ts ? new Date(y.ts).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) : ''}${y.from==='t2'?' · 2부':''}</small>${esc(y.q||'')}</div>${y.note?`<div class="msg a"><small>🤖 AI</small>${esc(y.note)}</div>`:''}`).join('')}</div>
+    <div><div class="row"><b>${lvPick}번 · ${lvCur+1}판</b> <button class="plain" id="lvRe">↻ 새로 불러오기</button> <button class="plain" id="lvGive" style="border-color:#5e35b1;color:#5e35b1;">+3번 주기</button> <span class="note">더 준 기회 ${(bn[lvPick] && bn[lvPick].n) || 0}번</span> <span class="note">학생 도구는 막힌 칸(sandbox) 안에서만 열려요</span></div>
+    <iframe id="lvFr" sandbox="allow-scripts" title="학생 도구" style="width:100%;height:460px;border:3px solid #7b1fa2;border-radius:12px;background:#fff;"></iframe></div></div>`;
+  $('lvFr').srcdoc = AISandbox.wrap(x.html || '', {});
+  document.querySelectorAll('[data-lvv]').forEach(b => b.onclick = () => { lvCur = +b.dataset.lvv; paintOne(); });
+  $('lvGive').onclick = () => { giveMore(lvPick); setTimeout(paintOne, 400); };
+  $('lvRe').onclick = () => { const n = lvPick; lvPick = null; openLive(n); };
+}
 // 💬 1부 소감(2026-12-28): rooms/{반}__aiclass/feel1/{번호}={t,ts}
 let f1Ref = null;
 function listenF1(){
@@ -195,7 +274,7 @@ function listenT2(){
 function paintT2(){
   const nums = Array.from({length:32},(_,i)=>String(i+1)); Object.keys(t2).forEach(n => { if(!nums.includes(n)) nums.push(n); });
   const done = Object.keys(t2).filter(n => t2[n] && t2[n].done).length, fc = n => Object.keys(obj(f2[n])).length;
-  $('t2t').textContent = `🧪 2부 내 도구 시험하고 고치기 · ${cls}반 (시작 ${Object.keys(t2).length}명, 제출 ${done}명)`;
+  $('t2t').textContent = `🧪 (옛 2부) 내 도구 시험하고 고치기 · ${cls}반 (시작 ${Object.keys(t2).length}명, 제출 ${done}명)`;
   $('t2grid').innerHTML = nums.map(n => { const r = t2[n]; return `<button class="stu ${r?'has':'none'} ${t2pick===n?'sel':''}" data-t2="${n}"><b>${n}번</b>${r ? (r.done ? '✓ 제출' : T2N[Math.min(3, +r.step||0)]) + (r.src==='practice'?' · 연습':'') + `<br>의견 ${fc(n)}` : '—'}</button>`; }).join('');
   document.querySelectorAll('[data-t2]').forEach(b => b.onclick = () => { t2pick = t2pick === b.dataset.t2 ? null : b.dataset.t2; paintT2(); });
   const c = $('t2conv'), r = t2pick && t2[t2pick];
