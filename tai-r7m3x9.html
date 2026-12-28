@@ -40,10 +40,13 @@
   .msg.x{align-self:center;color:#c62828;font-size:12.5px;}
   .msg small{display:block;font-size:11.5px;opacity:.7;}
   .note{font-size:13px;color:#666;}
+  .ptabs{display:flex;gap:8px;margin:0 0 16px;}
+  .ptabs button{flex:1;min-height:52px;border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:12px;font-size:16px;font-weight:bold;font-family:inherit;cursor:pointer;}
+  .ptabs button.on{background:#1565c0;color:#fff;}
 </style>
 </head>
 <body>
-<header><h1>🤖 AI와 함께 생각하기 · 교사</h1><a href="aimake.html?preview=1" target="_blank">👀 1부 바이브코딩 학생 화면</a> <a href="aipw.html?preview=1" target="_blank" style="margin-left:8px;">👀 2부 학생 화면</a> <button class="plain" id="introBtn" style="margin-left:8px;">📽 1부 도입 화면</button></header>
+<header><h1>🤖 AI 활용 수업 · 교사</h1></header>
 <div id="intro" style="display:none;position:fixed;inset:0;background:#000;z-index:60;align-items:center;justify-content:center;">
   <img id="introImg" alt="도입 화면" style="max-width:100vw;max-height:100vh;object-fit:contain;cursor:pointer;">
   <div id="introNav" style="position:fixed;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:8px;opacity:.35;" onmouseenter="this.style.opacity=1" onmouseleave="this.style.opacity=.35">
@@ -69,8 +72,11 @@
     <div class="row"><span class="lab">모드</span><span class="seg" id="modeSeg">
       <button data-m="off" class="off">🔒 닫기</button><button data-m="general">💬 일반</button><button data-m="tutor">🧑‍🏫 튜터</button></span></div>
     <div class="row"><button class="plain" id="allBtn">이 모드를 5~8반 모두에 적용</button> <span class="st" id="st"></span></div>
-    <div class="note">🔒 닫기면 1부 만들기·2부 AI 고치기가 막혀요. 수업 중에는 💬 일반으로 두세요.</div>
+    <div class="note">🔒 닫기면 1부 만들기·2부 AI와 말하기가 막혀요. 수업 중에는 💬 일반으로 두세요.</div>
   </div>
+  <div class="ptabs" id="ptabs"><button data-part="1" class="on">🛠 1부 바이브코딩 해보기</button><button data-part="2">🔐 2부 AI 비밀번호 빼내기</button></div>
+  <div id="part1">
+  <div class="box" style="border-left-color:#1565c0;"><div class="row"><a class="plain" href="aimake.html?preview=1" target="_blank" style="text-decoration:none;">👀 1부 학생 화면</a> <button class="plain" id="introBtn">📽 1부 도입 화면</button></div></div>
   <div class="box" style="border-left-color:#1565c0;">
     <div class="row"><b id="lvT">👀 1부(바이브코딩) 학생 현황</b> <span class="note">칸이 저절로 바뀌어요 · 파랑 = 2분 안에 만듦 · 주황 = 8분 넘게 새로 안 만듦 · 점선 = 아직 시작 안 함 · 🖼 = 갤러리에 냄</span></div>
     <div id="lvReq" style="margin:8px 0;border:2px solid #b39ddb;border-radius:12px;padding:8px 12px;"></div>
@@ -78,20 +84,23 @@
     <div id="lvOne" style="margin-top:10px;"></div>
   </div>
   <div class="box" style="border-left-color:#7b1fa2;">
-    <div class="row"><b id="pwT">🔐 2부 AI 비밀번호 빼내기</b> <button class="plain" id="pwTv">📺 통한 말 TV</button> <button class="plain" id="pwPr">📺 약속 TV</button> <a class="plain" href="aipw.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a></div>
-    <div class="note">칸 = 연 금고 단계(✅ 수) · 말한 횟수. 초록 = 5단계까지 다 엶 · 점선 = 아직 시작 안 함</div>
-    <div class="grid" id="pwGrid"></div>
+    <div class="row"><b id="f1t">💬 1부(바이브코딩) 소감</b> <span class="note">학생이 갤러리 칸에서 쓴 느낀 점 한 줄(친구에겐 안 보임)</span></div>
+    <div id="f1List" style="font-size:14.5px;"></div>
   </div>
-  <div id="tv" style="display:none;position:fixed;inset:0;background:#1a237e;color:#fff;z-index:50;padding:30px;overflow:auto;">
-    <button class="plain" id="tvClose" style="float:right;">닫기</button><h2 style="margin-top:0;">⭐ 우리 반 가장 좋은 AI 질문</h2><div id="tvList" style="font-size:26px;"></div></div>
   <div class="box" style="border-left-color:#2e7d32;">
     <div class="row"><b id="pt">🔗 학생이 내보낸 도구</b> <span class="note">확인하고 [열기]를 눌러야 주소·QR로 누구나 볼 수 있어요. 학생이 고쳐서 다시 내면 다시 닫혀요. (만들기 화면: aimake.html)</span></div>
     <div id="pubList"></div>
   </div>
-  <div class="box" style="border-left-color:#7b1fa2;">
-    <div class="row"><b id="f1t">💬 1부(바이브코딩) 소감</b> <span class="note">학생이 갤러리 칸에서 쓴 느낀 점 한 줄(친구에겐 안 보임)</span></div>
-    <div id="f1List" style="font-size:14.5px;"></div>
   </div>
+  <div id="part2" style="display:none;">
+  <div class="box" style="border-left-color:#7b1fa2;">
+    <div class="row"><b id="pwT">🔐 2부 AI 비밀번호 빼내기</b> <button class="plain" id="pwTv">📺 통한 말 TV</button> <button class="plain" id="pwPr">📺 약속 TV</button> <a class="plain" href="aipw.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a></div>
+    <div class="note">칸 = 연 금고 단계(✅ 수) · 말한 횟수. 초록 = 5단계까지 다 엶 · 점선 = 아직 시작 안 함</div>
+    <div class="grid" id="pwGrid"></div>
+  </div>
+  </div>
+  <div id="tv" style="display:none;position:fixed;inset:0;background:#1a237e;color:#fff;z-index:50;padding:30px;overflow:auto;">
+    <button class="plain" id="tvClose" style="float:right;">닫기</button><h2 style="margin-top:0;">⭐ 우리 반 가장 좋은 AI 질문</h2><div id="tvList" style="font-size:26px;"></div></div>
   <details class="box" style="border-left-color:#9e9e9e;"><summary><b>📦 예전 화면용 칸</b> <span class="note">(옛 AI 화면·옛 2부 칸 — 기록은 그대로, 지금 수업에선 안 써요)</span></summary>
     <div class="box" style="margin-top:10px;">
     <div class="row"><span class="lab">차시</span><span class="seg" id="lesSeg"><button data-l="1">1차시</button><button data-l="2">2차시</button><button data-l="3">3차시</button></span>
@@ -190,6 +199,11 @@ function paintPub(){
       <button class="plain" data-pub="${p.id}" data-on="${on?1:0}">${on?'닫기':'열기'}</button></div>`; }).join('') : '<div class="note">아직 없어요.</div>';
   document.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => db.ref(`rooms/__aipub/${b.dataset.pub}/on`).set(b.dataset.on !== '1'));
 }
+// 📑 1부·2부 탭(2026-12-28 선생님 '교사화면도 1부 2부 분리'): 교사 목차 72 카드는 ?part=2로 들어옴
+function showPart(k){ k = String(k) === '2' ? '2' : '1'; $('part1').style.display = k === '1' ? '' : 'none'; $('part2').style.display = k === '2' ? '' : 'none';
+  document.querySelectorAll('#ptabs button').forEach(b => b.classList.toggle('on', b.dataset.part === k)); try{ history.replaceState(null, '', location.pathname + '?' + (()=>{ const q = new URLSearchParams(location.search); q.set('part', k); return q.toString(); })()); }catch(e){} }
+document.querySelectorAll('#ptabs button').forEach(b => b.onclick = () => showPart(b.dataset.part));
+showPart(new URLSearchParams(location.search).get('part') || '1');
 // 🔐 2부 비밀번호 빼내기(2026-12-28): rooms/{반}__aiclass/pw/{번호}={lv,tries,win:{단계:{q}},promise,sent}
 let pwRef = null, pw = {};
 function listenPw(){ if(pwRef) pwRef.off(); pwRef = db.ref(`rooms/${cls}__aiclass/pw`); pwRef.on('value', s => { pw = obj(s.val()); paintPw(); }); }
