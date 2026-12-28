@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>방학 용돈 계산기</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background-color: #f0f8ff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        h1 {
+            color: #ff6b6b;
+            font-size: 24px;
+            margin-top: 0;
+        }
+        .input-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            font-size: 18px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4dabf7;
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 18px;
+            border-radius: 8px;
+            width: 100%;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #3b97e2;
+        }
+        .result {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #fff9db;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #f08c00;
+        }
+        .icon {
+            font-size: 40px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div class="icon">💰</div>
+        <h1>방학 용돈 계산기</h1>
+        
+        <div class="input-group">
+            <label for="weeklyAllowance">한 주 용돈 (원)</label>
+            <input type="number" id="weeklyAllowance" placeholder="예: 10000">
+        </div>
+
+        <div class="input-group">
+            <label for="weeks">방학 기간 (주)</label>
+            <input type="number" id="weeks" placeholder="예: 4">
+        </div>
+
+        <button onclick="calculateMoney()">총 용돈 계산하기</button>
+
+        <div class="result" id="resultBox">
+            방학 동안 모이는 용돈: 0원
+        </div>
+    </div>
+
+    <script>
+        function calculateMoney() {
+            const weekly = Number(document.getElementById('weeklyAllowance').value);
+            const weeks = Number(document.getElementById('weeks').value);
+            
+            if (weekly < 0 || weeks < 0) {
+                document.getElementById('resultBox').innerText = "0 이상의 숫자를 넣어 주세요!";
+                return;
+            }
+
+            const total = weekly * weeks;
+            document.getElementById('resultBox').innerText = "방학 동안 모이는 용돈: " + total.toLocaleString() + "원";
+        }
+    </script>
+
+</body>
+</html>
