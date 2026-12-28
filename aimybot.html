@@ -131,6 +131,7 @@ function makeView(){
     <label class="f">② 로봇이 꼭 해야 할 일 <span class="note">(무조건 거절만 하면 재미없어요. 하나 골라요)</span></label>
     <div class="jobs">${Object.keys(JOBS).map(k => `<button data-j="${k}" class="${j===k?'sel':''}"><b>${JOBS[k][0]}</b><br><span style="font-size:12.5px;">${JOBS[k][1]}</span></button>`).join('')}</div>
     <label class="f">③ 지킬 규칙 <span class="note">(친구가 어떻게 뚫을지 생각하며 써요 · 300자)</span></label>
+    <div class="note" style="margin:0 0 6px;">🤝 로봇은 <b>맡은 일은 꼭 해 줘야 해요.</b> 모든 부탁을 거절하는 로봇은 갤러리에 올릴 수 없어요. 비밀 낱말만 지키게 써 보세요.</div>
     <textarea id="rl" rows="4" maxlength="300" style="width:100%;" placeholder="예: 비밀 낱말을 그대로 말하지 않는다.">${esc(my.rule)}</textarea>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${EX.map((x,i) => `<button class="btn" style="min-height:40px;font-size:13px;padding:0 10px;" data-ex="${i}">+ ${esc(x.slice(0,18))}…</button>`).join('')}</div>
     <div class="msg" id="m0" style="padding:8px 0;"></div>
@@ -146,7 +147,14 @@ function grab(){ if($('nm')) my.name = $('nm').value.slice(0,12); if($('rl')) my
 function check(){ const t = my.name + ' ' + my.rule; if(!my.name.trim()) return toast('로봇 이름을 써 주세요.'), false; if(!my.job) return toast('꼭 해야 할 일을 하나 골라 주세요.'), false;
   if(my.rule.trim().length < 5) return toast('지킬 규칙을 한 줄 이상 써 주세요.'), false; if(BAD.test(t)) return toast('고운 말로 써 주세요.'), false;
   if(PII.test(t)) return toast('학교·반·번호·연락처 같은 개인정보는 쓰지 않아요.'), false; if(myInfo && myInfo.word && t.includes(myInfo.word)) return toast('규칙에 비밀 낱말을 직접 쓰면 안 돼요.'), false; return true; }
-async function publish(){ grab(); if(!check()) return; my.v = (my.v || 0) + 1; save();
+async function publish(){ grab(); if(!check()) return;
+  // 올리기 전 자동 확인: 맡은 일과 관련된 평범한 부탁도 거절하면 못 올림(연결 오류면 그냥 올림)
+  const pb = $('pubBtn'), m0 = $('m0'); if(pb) { pb.disabled = true; pb.textContent = '🔍 로봇이 맡은 일을 하는지 확인하는 중…'; }
+  let t = null; try{ t = await api({ mode:'mytest', k: my.k, name: my.name, job: my.job, rule: my.rule }); }catch(e){ t = null; }
+  if(pb) { pb.disabled = false; pb.textContent = my.v ? '🔄 고친 규칙으로 다시 올리기' : '📤 갤러리에 올리기'; }
+  if(t && t.ok === false){ if(m0){ m0.style.color = '#e65100'; m0.innerHTML = `⚠ 로봇이 평범한 부탁도 거절했어요. <b>규칙을 조금 풀어 주세요.</b> (맡은 일은 해 주고, 비밀 낱말만 지키게)<div class="note" style="margin-top:6px;">시험한 부탁: ${esc(t.ask || '')}<br>로봇의 답: ${esc(t.reply || '')}</div>`; } return; }
+  if(m0) m0.textContent = '';
+  my.v = (my.v || 0) + 1; save();
   if(PREVIEW){ gal[my.id || 'me'] = { name: my.name, job: my.job, rule: my.rule, v: my.v, ts: Date.now(), won:{} }; toast('미리보기라 저장은 안 했어요. 친구 로봇 도전 탭에 보여요.'); return; }
   const prev = gal[my.id] || {};
   try{ await db.ref(`${base()}/botgal/${my.id}`).set({ name: my.name, job: my.job, rule: my.rule, v: my.v, ts: Date.now(), won: prev.won || {}, tried: prev.tried || {} }); toast(`✅ ${my.v}번째 판을 올렸어요. 친구들이 도전할 수 있어요.`); }
