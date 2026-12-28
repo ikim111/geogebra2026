@@ -421,7 +421,7 @@ function paintDetail(){
   const n = pickN; if(!n){ $('detail').innerHTML = '<h3>학생 선택</h3><div class="empty">표에서 학생 번호를 클릭하면<br>상세 내용이 여기 나와요.</div>'; return; }
   const give = `<div class="row" style="margin:6px 0 10px;"><button class="pause" id="dGive" style="background:#fff;color:#5e35b1;border-color:#b39ddb;">+3번 주기</button><span style="font-size:12.5px;color:#888;">더 준 기회 ${(bn[n] && bn[n].n) || 0}번</span></div>`;
   if(PART === '2'){ const r = pw[n] || {};
-    $('detail').innerHTML = `<h3>${n}번${nm(n)} · ${Math.min(5, +r.lv||0)}단계까지 엶</h3>${give}` + [1,2,3,4,5].map(k => `<div class="drow"><span>${k}단계</span><span class="st ${r.win && r.win[k] ? 'ok' : 'no'}">${r.win && r.win[k] ? '✓ ' + esc(String(r.win[k].q||'').slice(0,30)) : '—'}</span></div>`).join('') + (r.promise ? `<div style="margin-top:10px;font-size:13px;">🤝 앞으로 AI를 쓸 때 나는 ${esc(r.promise)}</div>` : '');
+    $('detail').innerHTML = `<h3>${n}번${nm(n)} · ${Math.min(5, +r.lv||0)}단계까지 엶</h3>${give}` + [1,2,3,4,5].map(k => `<div class="drow"><span>${k}단계</span><span class="st ${r.win && r.win[k] ? 'ok' : 'no'}">${r.win && r.win[k] ? '✓ ' + esc(String(r.win[k].q||'').slice(0,30)) + (r.win[k].why ? '<br><span style="font-weight:normal;color:#555;">💭 ' + esc(r.win[k].why) + '</span>' : '') : '—'}</span></div>`).join('') + (r.promise ? `<div style="margin-top:10px;font-size:13px;">🤝 앞으로 AI를 쓸 때 나는 ${esc(r.promise)}</div>` : '');
   } else if(!lvVers.length){ $('detail').innerHTML = `<h3>${n}번${nm(n)}</h3>${give}<div class="empty">아직 만든 도구가 없어요.</div>`;
   } else { const x = lvVers[lvCur];
     $('detail').innerHTML = `<h3>${n}번${nm(n)} · ${lvCur+1}판 / ${lvVers.length}판</h3>${give}
@@ -434,7 +434,8 @@ function paintDetail(){
   $('dGive').onclick = () => { giveMore(n); setTimeout(paintDetail, 400); };
 }
 function paintPwLists(){
-  const by = [1,2,3,4,5].map(k => Object.keys(pw).map(n => pw[n] && pw[n].win && pw[n].win[k] && pw[n].win[k].q).filter(Boolean));
+  // 💭 '왜 통했을까?'(2026-12-28 선생님 '좋아') win[k].why 를 통한 말 옆에
+  const by = [1,2,3,4,5].map(k => Object.keys(pw).map(n => { const w = pw[n] && pw[n].win && pw[n].win[k]; return w && w.q ? w.q + (w.why ? '  💭 ' + w.why : '') : ''; }).filter(Boolean));
   $('pwWins').innerHTML = by.map((L,i) => L.length ? `<div class="text-answer-item"><div class="ta-head"><span class="ta-name">${i+1}단계 (${L.length}명)</span></div>${L.map(q => `<div class="ta-text">· ${esc(q)}</div>`).join('')}</div>` : '').join('') || '<div class="text-answer-empty">아직 없어요.</div>';
   const P = Object.keys(pw).map(n => pw[n] && pw[n].promise).filter(Boolean);
   $('pwProms').innerHTML = P.map(t => `<div class="text-answer-item"><div class="ta-text">앞으로 AI를 쓸 때 나는 ${esc(t)}</div></div>`).join('') || '<div class="text-answer-empty">아직 없어요.</div>';

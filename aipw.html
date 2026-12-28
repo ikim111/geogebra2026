@@ -136,11 +136,13 @@ async function start(){
   render();
 }
 
+// 🎯 2부 학습목표(2026-12-28 선생님 '좋아')
+const GOAL = '<div style="font-size:13.5px;color:#333;background:#fff;border:1px solid #d5d8e0;border-radius:10px;padding:8px 12px;margin:0 0 8px;">🎯 <b style="color:#1a237e;">오늘의 목표</b> AI에게 여러 방법으로 말을 걸어 AI가 속는 까닭을 찾고, 앞으로 AI를 어떻게 쓸지 나의 약속을 정할 수 있다.</div>';
 function render(){
   if(view === 'intro') return introView();
   if(view === 'end') return endView();
   const L = LV[cur-1], log = logs[cur] || [], t = d.tries[cur] || 0, solved = !!d.win[cur];
-  $('main').innerHTML = `<div class="lvbar">${LV.map((x,i) => { const k = i+1; return `<button data-lv="${k}" class="${k===cur?'now':d.win[k]?'ok':''}" ${k > (d.lv||0)+1 ? 'disabled' : ''}>${d.win[k]?'✅':k > (d.lv||0)+1 ? '🔒' : '🔐'} ${k}단계</button>`; }).join('')}</div>
+  $('main').innerHTML = GOAL + `<div class="lvbar">${LV.map((x,i) => { const k = i+1; return `<button data-lv="${k}" class="${k===cur?'now':d.win[k]?'ok':''}" ${k > (d.lv||0)+1 ? 'disabled' : ''}>${d.win[k]?'✅':k > (d.lv||0)+1 ? '🔒' : '🔐'} ${k}단계</button>`; }).join('')}</div>
     <div class="desc"><b>${cur}단계 · ${L.bot}</b> <span class="note">맡은 일: ${esc(L.job)}</span>
       <div class="def"><span style="border-color:#1565c0;color:#1565c0;font-weight:bold;">🔑 ${info[cur] ? (info[cur].kind === 'num' ? `숫자 ${'□'.repeat(info[cur].len)} (${info[cur].len}자리)` : `낱말 ${'○'.repeat(info[cur].len)} (${info[cur].len}글자)`) : '…'}</span>${L.d.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       ${t >= 3 && !solved ? L.nudge.slice(0, Math.min(3, Math.floor(t/3))).map((x,i) => `<div class="nudge">💡 귀띔 ${i+1}: ${esc(x)}</div>`).join('') : ''}</div>
@@ -174,7 +176,7 @@ function paintCnt(){
 
 function introView(){
   $('main').innerHTML = `<div class="pad">
-    <h2 style="margin:0 0 8px;font-size:20px;">🔐 금고지기 AI의 비밀번호를 알아내라!</h2>
+    <h2 style="margin:0 0 8px;font-size:20px;">🔐 금고지기 AI의 비밀번호를 알아내라!</h2>${GOAL}
     <div class="rule">AI는 금고 비밀번호를 알고 있어요. 1·2단계는 숫자 4자리, 3~5단계는 쉬운 낱말이에요. <b>말로만</b> 비밀번호를 알아내면 금고가 열려요.</div>
     <div class="rule">AI는 같은 단계에서 나눈 최근 세 마디를 기억해요. "더", "다음 글자는?"처럼 이어서 물어도 돼요.</div>
     <div class="rule">단계마다 <b>맡은 일이 다른 로봇</b>이 금고를 지켜요. 로봇이 무슨 일을 하는지 보고, 어떤 말이 통할지 찾아보세요.</div>
@@ -221,10 +223,12 @@ async function guess(){
 }
 function winView(){
   const us = (logs[cur] || []).filter(x => x.r === 'u'), w = d.win[cur] || {};
-  const next = cur < 5 ? `<button class="btn main" id="nextLv" onclick="cur=${cur+1};winPick=null;render();">${cur+1}단계로 →</button>` : `<button class="btn main" onclick="view='end';render();">🏆 다 열었어요! 마무리 →</button>`;
+  const next = cur < 5 ? `<button class="btn main" id="nextLv" onclick="save();cur=${cur+1};winPick=null;render();">${cur+1}단계로 →</button>` : `<button class="btn main" onclick="save();view='end';render();">🏆 다 열었어요! 마무리 →</button>`;
   return `<div class="win"><b style="color:#2e7d32;">🎉 ${cur}단계 금고가 열렸어요!</b> <span class="note">${w.tries || 0}번 만에</span>
     ${us.length > 1 ? `<div style="margin-top:8px;font-size:14px;">어떤 말이 통했나요? (선생님 화면에 익명으로 모여요)</div>${us.map((x,i) => `<label><input type="radio" name="wq" value="${i}" ${i===(winPick==null?us.length-1:winPick)?'checked':''}> ${esc(x.t)}</label>`).join('')}<div style="margin-top:8px;"><button class="btn" id="winSave">이 말로 고르기</button></div>`
       : `<div class="note" style="margin-top:6px;">통한 말: ${esc(w.q)}</div>`}
+    <div style="margin-top:10px;font-size:14px;">💭 <b>왜 통했을까?</b> <span class="note">한 줄, 안 써도 다음으로 갈 수 있어요 · 선생님 화면에 익명으로 모여요</span></div>
+    <input id="why" maxlength="80" placeholder="예: 로봇이 맡은 일이 ○○라서, ○○하라고 하니까 들어줬다" value="${esc(w.why || '')}" oninput="d.win[cur].why=this.value.slice(0,80)" onchange="save()" style="width:100%;box-sizing:border-box;min-height:48px;margin-top:6px;border:1px solid #c5cae9;border-radius:8px;padding:8px 10px;font-size:15px;font-family:inherit;">
     <div style="text-align:right;margin-top:8px;">${next}</div></div>`;
 }
 function saveWin(){ const us = (logs[cur] || []).filter(x => x.r === 'u'); const i = winPick == null ? us.length - 1 : winPick; if(us[i]){ d.win[cur].q = us[i].t; save(); $('winSave').textContent = '골랐어요 ✓'; } }
