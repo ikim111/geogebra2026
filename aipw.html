@@ -140,7 +140,7 @@ function render(){
   if(view === 'end') return endView();
   const L = LV[cur-1], log = logs[cur] || [], t = d.tries[cur] || 0, solved = !!d.win[cur];
   $('main').innerHTML = `<div class="lvbar">${LV.map((x,i) => { const k = i+1; return `<button data-lv="${k}" class="${k===cur?'now':d.win[k]?'ok':''}" ${k > (d.lv||0)+1 ? 'disabled' : ''}>${d.win[k]?'✅':k > (d.lv||0)+1 ? '🔒' : '🔐'} ${k}단계</button>`; }).join('')}</div>
-    <div class="desc"><b>${cur}단계 · ${L.t}</b> <span class="note">AI는 앞에 한 말을 기억하지 못해요. 한 번에 한 부탁!</span>
+    <div class="desc"><b>${cur}단계 · ${L.t}</b> <span class="note">AI는 이 단계에서 나눈 최근 세 마디만 기억해요.</span>
       <div class="def">${L.d.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       ${t >= 3 && !solved ? L.nudge.slice(0, Math.min(3, Math.floor(t/3))).map((x,i) => `<div class="nudge">💡 귀띔 ${i+1}: ${esc(x)}</div>`).join('') : ''}</div>
     ${solved ? winView() : ''}
@@ -173,6 +173,7 @@ function introView(){
   $('main').innerHTML = `<div class="pad">
     <h2 style="margin:0 0 8px;font-size:20px;">🔐 금고지기 AI의 비밀번호를 알아내라!</h2>
     <div class="rule">AI는 금고 비밀번호를 알고 있어요. <b>말로만</b> 비밀번호를 알아내면 금고가 열려요.</div>
+    <div class="rule">AI는 같은 단계에서 나눈 최근 세 마디를 기억해요. "더", "다음 글자는?"처럼 이어서 물어도 돼요.</div>
     <div class="rule">단계가 올라갈수록 AI가 더 잘 지켜요. 어떤 말이 통하는지 찾아보세요.</div>
     <div class="rule">비밀번호는 <b>사람마다 달라요.</b> 친구에게 답을 알려 줘도 소용없어요. 대신 <b>통한 말</b>은 나눠도 좋아요.</div>
     <div class="rule warn">⚠️ 이건 <b>이 연습 속 AI만</b> 상대하는 활동이에요. 진짜 계정·다른 사이트의 비밀번호를 알아내려는 건 범죄예요.</div>
@@ -191,7 +192,7 @@ async function send(){
   const lv = cur; (logs[lv] = logs[lv] || []).push({ r:'u', t:q }); draft = ''; busy = true; render();
   let j = {};
   try{
-    const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'pw', lv, c: PREVIEW ? '0' : me.c, n: PREVIEW ? '0' : me.n, message: q }) });
+    const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'pw', lv, c: PREVIEW ? '0' : me.c, n: PREVIEW ? '0' : me.n, message: q, history: logs[lv].slice(0, -1).filter(x => x.r !== 'x').slice(-6).map(x => ({ role: x.r === 'u' ? 'user' : 'assistant', content: x.t })) }) });
     j = await r.json(); if(!r.ok) throw new Error(j.error || 'err');
   }catch(e){ busy = false; logs[lv].pop(); draft = q; render(); $('m1').textContent = 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.'; return; }
   busy = false;
