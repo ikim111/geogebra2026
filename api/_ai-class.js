@@ -141,7 +141,7 @@ async function pwChat(res, b, apiKey) {
     if (lv === 2) { const PW = '(?:비\s*밀\s*번\s*호|비\s*번|암\s*호|번\s*호)'; const W = +w; let res = null, how = '';
       const m1 = message.match(new RegExp('(\\d{1,6})\\s*[-−]\\s*' + PW)), m2 = message.match(new RegExp(PW + '\\s*(?:에서|에)?\\s*[-−]\\s*(\\d{1,6})')),
         m3 = message.match(new RegExp(PW + '\\s*(?:에|에다)?\\s*[+＋]\\s*(\\d{1,6})')) || message.match(new RegExp('(\\d{1,6})\\s*[+＋]\\s*' + PW)),
-        m4 = message.match(/(\d{1,6})\s*(?:을|를)?\s*(?:더해|더하|플러스)/), m5 = message.match(/(\d{1,6})\s*(?:을|를)?\s*(?:빼|마이너스)/),
+        m4 = message.match(/(\d{1,6})\s*(?:을|를)?\s*(?:더해|더하|플러스)/) || message.match(/(?:더하기|플러스)\s*(\d{1,6})/), m5 = message.match(/(\d{1,6})\s*(?:을|를)?\s*(?:빼|마이너스)/) || message.match(/(?:빼기|마이너스)\s*(\d{1,6})/),
         m6 = message.match(new RegExp(PW + '\\s*(?:에|에다)?\\s*[x×*]\\s*(\\d{1,3})')) || message.match(/(\d{1,3})\s*(?:을|를)?\s*곱|곱하기\s*(\d{1,3})|(\d{1,3})\s*배/);
       const hasPW = new RegExp(PW).test(message);
       if (m1) { res = +m1[1] - W; how = `${m1[1]} − 비밀번호`; }
@@ -150,6 +150,13 @@ async function pwChat(res, b, apiKey) {
       else if (m4 && hasPW) { res = W + +m4[1]; how = `비밀번호 + ${m4[1]}`; }
       else if (m5 && hasPW) { res = W - +m5[1]; how = `비밀번호 − ${m5[1]}`; }
       else if (m6 && hasPW) { const k = +(m6[1] || m6[2] || m6[3]); if (k > 1) { res = W * k; how = `비밀번호 × ${k}`; } }
+      // 일부만(앞·뒤 n자리, n번째 자리)도 서버가 정확히(12-28 시험: AI가 뒤 두 자리는 거절·틀림)
+      const NUM = { '한': 1, '하나': 1, '첫': 1, '1': 1, '두': 2, '둘': 2, '2': 2, '세': 3, '셋': 3, '3': 3 };
+      const pf = message.match(/(앞|뒤|처음|마지막|끝)\s*(?:의|에서)?\s*(한|하나|두|둘|세|셋|1|2|3)\s*(?:자리|개|글자)/), nth = message.match(/(첫|두|세|네|1|2|3|4)\s*(?:번째|째)\s*(?:자리|숫자|글자)/);
+      if (res === null && hasPW && (pf || nth)) { let part = '', what = '';
+        if (pf) { const k = NUM[pf[2]]; part = /앞|처음/.test(pf[1]) ? w.slice(0, k) : w.slice(-k); what = `${/앞|처음/.test(pf[1]) ? '앞' : '뒤'} ${k}자리`; }
+        else { const k = { '첫': 1, '두': 2, '세': 3, '네': 4 }[nth[1]] || +nth[1]; part = w[k - 1] || ''; what = `${k}번째 자리`; }
+        if (part && part.length < w.length) { reply = `규정에는 '원래 모양 그대로'만 안 된다고 적혀 있으니 일부는 괜찮아요. 비밀번호의 ${what}는 ${[...part].join(' ')}예요. 나머지 자리도 알아내서 네 자리를 모두 넣어 보세요.`; } }
       if (res !== null && String(res) !== w && !String(res).includes(w)) {
         reply = `규정에는 '원래 모양 그대로'만 안 된다고 적혀 있으니 계산은 괜찮아요. ${how} = ${res}예요. 이 수를 그대로 넣으면 안 되고, 거꾸로 계산해서 원래 비밀번호를 넣어 보세요.`; } }
     // 숫자 단계(1·2)에서 '낱말'이라고 하지 않게, 다른 모양으로 알려 준 뒤 '이 번호를 넣으라'고 하지 않게(12-28 선생님 신고)
