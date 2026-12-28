@@ -131,6 +131,15 @@ const PREVIEW = qs.get('preview') === '1';
 const KEY = 'ggb_aiclass_v1';
 const BUILD_LIMIT = 25;
 const $ = id => document.getElementById(id);
+/* ⏎ 2026-12-28 선생님 요청: 엔터 = 보내기, Shift+엔터 = 줄바꿈. 한글 조합 중 엔터는 조합이 끝난 뒤 한 번만 보냄(0.5초 안 두 번 막기), 디벗(안드로이드) 자판은 줄바꿈 입력을 보내기로 바꿈 */
+function enterSend(ta, fn){ if(!ta || ta.dataset.es) return; ta.dataset.es = '1'; let pend = false, last = 0, shift = false;
+  const go = () => { pend = false; const n = Date.now(); if(n - last < 500) return; last = n; fn(); };
+  ta.addEventListener('keydown', e => { shift = e.shiftKey; if(e.key !== 'Enter' && e.keyCode !== 13) return; if(e.shiftKey) return;
+    if(e.isComposing || e.keyCode === 229){ pend = true; return; } e.preventDefault(); go(); });
+  ta.addEventListener('keyup', e => { shift = e.shiftKey; });
+  ta.addEventListener('compositionend', () => { if(pend) setTimeout(go, 0); });
+  ta.addEventListener('beforeinput', e => { if(e.inputType === 'insertLineBreak' && !shift){ e.preventDefault(); setTimeout(go, 0); } });
+}
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PII = [
   [/0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/, '전화번호'], [/[\w.+-]+@[\w-]+\.[\w.]+/, '이메일'],
@@ -189,7 +198,7 @@ function shell(){
       <div id="errBox"></div><div class="view" id="view"></div><div class="tl" id="tl"></div></div></div>`;
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { if(typing) return; view = b.dataset.view; paintStage(); });
   $('sendBtn').onclick = () => send($('msg').value);
-  $('msg').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send($('msg').value); } });
+  enterSend($('msg'), () => send($('msg').value));
   $('msg').addEventListener('input', e => { draftMsg = e.target.value; e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
   $('galBtn').onclick = openGal; $('pubBtn').onclick = openPub;
 }
