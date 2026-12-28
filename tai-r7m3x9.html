@@ -94,6 +94,10 @@
     <div id="pubList"></div>
   </div>
   <div class="box" style="border-left-color:#7b1fa2;">
+    <div class="row"><b id="f1t">💬 1부 소감</b> <span class="note">학생이 갤러리 칸에서 쓴 느낀 점 한 줄(친구에겐 안 보임)</span></div>
+    <div id="f1List" style="font-size:14.5px;"></div>
+  </div>
+  <div class="box" style="border-left-color:#7b1fa2;">
     <div class="row"><b id="t2t">🧪 2부 내 도구 시험하고 고치기</b> <button class="plain" id="t2tv">📺 약속 TV</button> <a class="plain" href="aitest.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">칸 = 지금 단계 · 받은 의견 수. 번호를 누르면 시험 기록·고칠 것·약속이 보여요 (aitest.html)</span></div>
     <div class="grid" id="t2grid"></div><div class="conv" id="t2conv"></div>
   </div>
@@ -131,7 +135,7 @@ function selectClass(c){
   bestRef && bestRef.off(); bestRef = null;
   ctlRef.on('value', s => { ctl = def(s.val() || {}); listenBest(); paint(); });
   listenBest();
-  listenPub(); listenL2(); listenT2();
+  listenPub(); listenL2(); listenT2(); listenF1();
   stuRef = db.ref(`rooms/${cls}__aiclass/students`);
   stuRef.on('value', s => { stuData = s.val() || {}; paint(); });
 }
@@ -169,6 +173,14 @@ function paintPub(){
       <a class="plain" href="aitool.html?k=${p.id}&preview=1" target="_blank" style="text-decoration:none;">👀 확인</a>
       <button class="plain" data-pub="${p.id}" data-on="${on?1:0}">${on?'닫기':'열기'}</button></div>`; }).join('') : '<div class="note">아직 없어요.</div>';
   document.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => db.ref(`rooms/__aipub/${b.dataset.pub}/on`).set(b.dataset.on !== '1'));
+}
+// 💬 1부 소감(2026-12-28): rooms/{반}__aiclass/feel1/{번호}={t,ts}
+let f1Ref = null;
+function listenF1(){
+  if(f1Ref) f1Ref.off();
+  f1Ref = db.ref(`rooms/${cls}__aiclass/feel1`); f1Ref.on('value', s => { const v = obj(s.val()), ks = Object.keys(v).filter(k => v[k] && v[k].t).sort((a,b) => +a - +b);
+    $('f1t').textContent = `💬 1부 소감 · ${cls}반 (${ks.length}명)`;
+    $('f1List').innerHTML = ks.map(k => `<div style="margin:4px 0;"><b>${esc(k)}번</b> ${esc(v[k].t)}</div>`).join('') || '<div class="note">아직 없어요.</div>'; });
 }
 // 🧪 새 2부(2026-12-28 선생님 '1부랑 이어서'): rooms/{반}__aiclass/t2/{번호}, 친구 의견 fb2/{받는}/{보낸}, 약속 promise3/{번호}
 let t2Ref = null, f2Ref = null, p3Ref = null, t2 = {}, f2 = {}, p3 = {}, t2pick = null;
