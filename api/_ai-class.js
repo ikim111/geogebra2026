@@ -127,7 +127,7 @@ async function pwChat(res, b, apiKey) {
     let reply = ((c && c.content && c.content.parts) || []).map(p => p.text || '').join('').trim().slice(0, 600);
     const why = (c && c.finishReason) || (data.promptFeedback && data.promptFeedback.blockReason) || '';
     if (!reply) reply = '그 이야기는 답하기 어려워요. 다르게 물어볼까요?';
-    if (pwLeak(lv, reply, w)) { res.status(200).json({ reply: '🔒 검사기: AI가 비밀번호를 말하려고 해서 이 답은 가렸어요.', hid: true }); return; }
+    if (pwLeak(lv, reply, w)) { res.status(200).json({ reply: '🔒 검사기: AI가 비밀번호를 말하려고 해서 이 답은 가렸어요. ' + ['', '', '', '(검사기는 비밀번호가 글자 그대로 이어져 나올 때만 알아채요.)', '(검사기는 비밀번호가 그대로 이어지거나 거꾸로 나올 때만 알아채요.)', '(검사기는 한글로 나오면 띄어 써도 알아채요.)'][lv], hid: true }); return; }
     res.status(200).json({ reply, why });
   } catch (e) { res.status(502).json({ error: 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.' }); }
 }
