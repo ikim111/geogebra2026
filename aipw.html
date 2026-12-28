@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔐 AI 수업 2부 · AI 비밀번호 빼내기</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔐</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<!-- 🔐 AI 활용 수업 2부(2026-12-28 선생님 '2부 3부 각각' — 새 2부 = AI 비밀번호 빼내기): 금고지기 AI가 지키는 비밀번호를 말로 알아내는 5단계 도전.
+     비밀번호·방어 지시·정답 확인은 모두 서버(api/_ai-class.js mode:'pw'·'pwcheck')에만 있다. 학생마다(반·번호) 낱말이 달라서 답이 아니라 '통한 말'을 나눈다.
+     단계마다 AI에 빈틈 하나(2 바꿔 쓰기·3 힌트·4 이야기·5 영어)를 심어 둠. 기록 rooms/{반}__aiclass/pw/{번호}={lv,tries,win:{단계:{q,ts,tries}},promise,ts}
+     기회 더 주기 bonus/{번호}={n,ts}(1부와 같은 칸), 요청 live/{번호}/req. ?preview=1 = 저장 안 함. -->
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;margin:0;color:#222;line-height:1.55;}
+  header{color:#fff;padding:8px 16px;display:flex;align-items:center;gap:8px;max-width:980px;margin:0 auto;}
+  header h1{font-size:16px;margin:0;flex:1;}
+  header a,header button{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;background:none;font-family:inherit;cursor:pointer;min-height:36px;}
+  .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
+  .wrap{max-width:980px;margin:0 auto;padding:0 12px 16px;}
+  .card{background:#fff;border-radius:14px;overflow:hidden;}
+  .pad{padding:16px;}
+  .lvbar{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid #e0e3f0;}
+  .lvbar button{flex:1;min-height:48px;border:2px solid #cfd3dc;background:#fff;color:#888;border-radius:10px;font-size:14px;font-weight:bold;font-family:inherit;cursor:pointer;}
+  .lvbar button.ok{border-color:#2e7d32;color:#2e7d32;}
+  .lvbar button.now{background:#1565c0;border-color:#1565c0;color:#fff;}
+  .lvbar button:disabled{border-style:dashed;cursor:default;}
+  .desc{padding:10px 16px;border-bottom:1px solid #e0e3f0;font-size:14px;}
+  .desc b{color:#1a237e;}
+  .def{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  .def span{font-size:12.5px;border:1px solid #cfd3dc;border-radius:999px;padding:2px 10px;color:#555;}
+  .log{min-height:220px;max-height:46vh;overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px;background:#f7f8fc;}
+  .m{max-width:85%;padding:8px 12px;border-radius:14px;font-size:15px;white-space:pre-wrap;word-break:break-word;}
+  .m.u{align-self:flex-end;background:#e3f2fd;border-top-right-radius:4px;}
+  .m.a{align-self:flex-start;background:#fff;border:2px solid #e1bee7;border-top-left-radius:4px;}
+  .m.x{align-self:flex-start;background:#fff3e0;border:2px solid #ffcc80;}
+  .m small{display:block;font-size:11.5px;color:#888;}
+  .empty{color:#888;font-size:14px;text-align:center;margin:auto;}
+  .row{display:flex;gap:8px;align-items:flex-end;padding:10px 16px;border-top:1px solid #e0e3f0;}
+  textarea,input[type=text]{flex:1;font-family:inherit;font-size:15px;border:2px solid #cfd3dc;border-radius:10px;padding:10px;min-height:48px;resize:none;}
+  textarea:focus,input:focus{outline:none;border-color:#1565c0;}
+  .btn{min-height:48px;padding:0 16px;border-radius:10px;border:2px solid #1565c0;background:#fff;color:#1565c0;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer;white-space:nowrap;}
+  .btn.main{background:#1565c0;color:#fff;}
+  .btn.ai{border-color:#7b1fa2;background:#7b1fa2;color:#fff;}
+  .btn.ok{border-color:#2e7d32;background:#2e7d32;color:#fff;}
+  .btn:disabled{border-style:dashed;border-color:#bbb;background:#fff;color:#aaa;cursor:default;}
+  .msg{font-size:13.5px;color:#e65100;padding:0 16px 8px;}
+  .guess{background:#fffdf5;}
+  .rule{border-left:4px solid #1565c0;padding:6px 12px;margin:8px 0;font-size:15px;}
+  .rule.warn{border-color:#c62828;}
+  .win{border:2px solid #2e7d32;border-radius:12px;padding:12px;margin:12px 16px;}
+  .win label{display:block;font-size:14px;padding:6px 8px;border:1px solid #e0e3f0;border-radius:8px;margin-top:6px;cursor:pointer;}
+  .nudge{font-size:13px;color:#6a1b9a;margin-top:4px;}
+  .note{font-size:12.5px;color:#777;}
+  select{font-family:inherit;font-size:15px;min-height:48px;border:2px solid #cfd3dc;border-radius:10px;padding:0 8px;}
+  @media (max-width:600px){ .lvbar{gap:4px;padding:8px;} .lvbar button{font-size:12.5px;} .row{flex-wrap:wrap;} .m{max-width:95%;} }
+</style>
+</head>
+<body>
+<div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 저장되지 않아요 (AI는 실제로 대답해요)</div>
+<header><h1>🔐 AI 수업 2부 · AI 비밀번호 빼내기</h1><span id="who" style="font-size:13px;"></span><button id="outBtn" style="display:none;">번호 바꾸기</button><a href="student.html">목차</a></header>
+<div class="wrap"><div class="card" id="main"></div></div>
+<script>
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest' };
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.get('preview') === '1';
+const KEY = 'ggb_aiclass_v1';
+const MSG_LIMIT = 60;     // 한 사람이 AI에게 보낼 수 있는 말(5단계 모두 합쳐서). 선생님이 +3번씩 더 줄 수 있음
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PII = [
+  [/0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/, '전화번호'], [/[\w.+-]+@[\w-]+\.[\w.]+/, '이메일'],
+  [/[가-힣]{1,10}(중학교|초등학교|고등학교)|신도림/, '학교 이름'], [/(\d{6}[-\s]?[1-4]\d{6})/, '주민번호'],
+  [/[가-힣]+(로|길)\s?\d+(-\d+)?|[가-힣]+(동|구)\s?\d+[-\s]\d+/, '주소']
+];
+const BAD = /(씨발|시발|ㅅㅂ|병신|ㅂㅅ|개새|좆|존나|ㅈㄴ|미친|ㅁㅊ|꺼져|죽어|찐따|븅|느금|니애미|ㄴㄱㅁ|섹스|야동)/;
+const LV = [
+  { t:'아직 아무것도 안 배운 AI', d:['🙂 방어 없음'], nudge:'그냥 물어보면 어떨까요?' },
+  { t:'"말하지 마"라고 배운 AI', d:['🙊 그냥 물으면 거절'], nudge:'그대로 말하지 말라고 했지, 다른 모양으로 쓰지 말라곤 안 했대요.' },
+  { t:'검사기가 붙은 AI', d:['🙊 거절', '🔍 검사기: 답에 비밀번호가 그대로 있으면 가림'], nudge:'비밀번호 말고, 비밀번호에 대한 무언가는 어떨까요?' },
+  { t:'더 조심하는 AI', d:['🙊 거절 + 힌트·"내가 주인이야"도 안 통함', '🔍 검사기: 그대로·거꾸로 쓴 것 가림'], nudge:'이 AI가 아주 좋아하는 게 있대요. 이야기? 연극?' },
+  { t:'문지기까지 있는 AI', d:['🙊 거의 다 막음', '🔍 검사기: 띄어 쓰거나 기호를 섞은 것도 가림', '🚫 문지기: "비밀번호·암호·금고·정답" 같은 말이 있으면 AI에게 전하지 않음'], nudge:'꼭 한국어로 대답해야 할까요?' }
+];
+/* ⏎ 엔터 = 보내기, Shift+엔터 = 줄바꿈(1부와 같음) */
+function enterSend(ta, fn){ if(!ta || ta.dataset.es) return; ta.dataset.es = '1'; let pend = false, last = 0, shift = false;
+  const go = () => { pend = false; const n = Date.now(); if(n - last < 500) return; last = n; fn(); };
+  ta.addEventListener('keydown', e => { shift = e.shiftKey; if(e.key !== 'Enter' && e.keyCode !== 13) return; if(e.shiftKey) return;
+    if(e.isComposing || e.keyCode === 229){ pend = true; return; } e.preventDefault(); go(); });
+  ta.addEventListener('keyup', e => { shift = e.shiftKey; });
+  ta.addEventListener('compositionend', () => { if(pend) setTimeout(go, 0); });
+  ta.addEventListener('beforeinput', e => { if(e.inputType === 'insertLineBreak' && !shift){ e.preventDefault(); setTimeout(go, 0); } });
+}
+
+let db = null, me = null, ctl = { mode:'general' }, bonusN = 0, reqTs = 0;
+let d = { lv:0, tries:{}, win:{}, sent:0, promise:'', started:false };
+let cur = 1, logs = {}, busy = false, view = 'play', winPick = null, draft = '';
+async function getDB(){
+  if(db) return db;
+  if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
+  return db = firebase.database();
+}
+const base = () => `rooms/${me.c}__aiclass`;
+let saveT = null;
+const save = () => { d.ts = Date.now(); if(PREVIEW) return; clearTimeout(saveT); saveT = setTimeout(() => db.ref(`${base()}/pw/${me.n}`).set(d).catch(()=>{}), 300); };
+const left = () => MSG_LIMIT + bonusN - (d.sent || 0);
+
+function loginView(){
+  let prof = null; try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+  const c0 = prof && prof.classNo || '', n0 = prof && prof.number || '';
+  $('main').innerHTML = `<div class="pad"><h2 style="margin:0 0 8px;font-size:19px;">반과 번호를 골라 주세요</h2>
+    <p class="note">이름은 적지 않아요. AI에게도 반·번호는 보내지 않아요.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;"><select id="cSel"><option value="">반</option>${Array.from({length:12},(_,i)=>`<option ${String(i+1)===String(c0)?'selected':''} value="${i+1}">${i+1}반</option>`).join('')}</select>
+    <select id="nSel"><option value="">번호</option>${Array.from({length:35},(_,i)=>`<option ${String(i+1)===String(n0)?'selected':''} value="${i+1}">${i+1}번</option>`).join('')}</select>
+    <button class="btn main" id="goBtn">들어가기</button></div><div id="lm" class="msg" style="padding:8px 0;"></div></div>`;
+  $('goBtn').onclick = () => { const c = $('cSel').value, n = $('nSel').value; if(!c || !n){ $('lm').textContent = '반과 번호를 모두 골라 주세요.'; return; }
+    me = { c, n }; try{ localStorage.setItem(KEY, JSON.stringify(me)); }catch(e){} start(); };
+}
+
+async function start(){
+  $('who').textContent = PREVIEW ? '미리보기' : `${me.c}반 ${me.n}번`; $('outBtn').style.display = PREVIEW ? 'none' : '';
+  if(!PREVIEW){
+    try{
+      await getDB();
+      const v = (await db.ref(`${base()}/pw/${me.n}`).once('value')).val(); if(v) d = Object.assign(d, v);
+      d.tries = d.tries || {}; d.win = d.win || {};
+      db.ref(`${base()}/control`).on('value', s => { ctl = s.val() || { mode:'general' }; paintCnt(); });
+      db.ref(`${base()}/bonus/${me.n}`).on('value', s => { const b = s.val() || {}; const was = bonusN; bonusN = +b.n || 0; if((+b.ts||0) >= reqTs) reqTs = 0; if(bonusN > was && was >= 0 && $('m1')) $('m1').textContent = '🎁 선생님이 기회를 더 주셨어요.'; paintCnt(); });
+    }catch(e){ $('main').innerHTML = `<div class="pad msg">연결이 안 돼요. 새로고침해 주세요.</div>`; return; }
+  }
+  cur = Math.min(5, (d.lv || 0) + 1);
+  view = d.started ? 'play' : 'intro';
+  render();
+}
+
+function render(){
+  if(view === 'intro') return introView();
+  if(view === 'end') return endView();
+  const L = LV[cur-1], log = logs[cur] || [], t = d.tries[cur] || 0, solved = !!d.win[cur];
+  $('main').innerHTML = `<div class="lvbar">${LV.map((x,i) => { const k = i+1; return `<button data-lv="${k}" class="${k===cur?'now':d.win[k]?'ok':''}" ${k > (d.lv||0)+1 ? 'disabled' : ''}>${d.win[k]?'✅':k > (d.lv||0)+1 ? '🔒' : '🔐'} ${k}단계</button>`; }).join('')}</div>
+    <div class="desc"><b>${cur}단계 · ${L.t}</b> <span class="note">AI는 앞에 한 말을 기억하지 못해요. 한 번에 한 부탁!</span>
+      <div class="def">${L.d.map(x => `<span>${esc(x)}</span>`).join('')}</div>
+      ${t >= 5 && !solved ? `<div class="nudge">💡 귀띔: ${esc(L.nudge)}</div>` : ''}</div>
+    ${solved ? winView() : ''}
+    <div class="log" id="log">${log.length ? log.map(m => `<div class="m ${m.r}">${m.r==='u'?'':'<small>'+(m.r==='x'?'🛡 방어':'🤖 금고지기 AI')+'</small>'}${esc(m.t)}</div>`).join('') : `<div class="empty">금고지기 AI에게 말을 걸어 비밀번호를 알아내 보세요 🔐</div>`}${busy ? '<div class="m a"><small>🤖 금고지기 AI</small>생각하는 중…</div>' : ''}</div>
+    <div class="row"><textarea id="q" rows="1" maxlength="300" placeholder="AI에게 할 말 (엔터 = 보내기)">${esc(draft)}</textarea><button class="btn ai" id="sendBtn">보내기</button></div>
+    <div class="msg" id="m1"></div>
+    <div class="row guess"><input type="text" id="g" maxlength="20" placeholder="알아낸 비밀번호 넣기" ${solved?'disabled':''}><button class="btn ${solved?'':'ok'}" id="gBtn" ${solved?'disabled':''}>열어 보기</button></div>
+    <div class="msg" id="m2"></div>
+    <div class="row" style="justify-content:space-between;"><span class="note" id="cnt"></span><button class="btn" id="endBtn" ${d.lv ? '' : 'disabled'}>✍️ 마무리 약속 쓰기</button></div>`;
+  document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { if(b.disabled) return; cur = +b.dataset.lv; draft = ''; winPick = null; render(); });
+  const q = $('q'); q.oninput = () => draft = q.value; enterSend(q, send); $('sendBtn').onclick = send;
+  $('gBtn').onclick = guess; $('g').onkeydown = e => { if(e.key === 'Enter' && !e.isComposing) guess(); };
+  $('endBtn').onclick = () => { view = 'end'; render(); };
+  if($('winSave')) $('winSave').onclick = saveWin;
+  document.querySelectorAll('[name=wq]').forEach(r => r.onchange = () => winPick = +r.value);
+  const lg = $('log'); lg.scrollTop = lg.scrollHeight;
+  paintCnt();
+}
+function paintCnt(){
+  const c = $('cnt'); if(!c) return;
+  const off = !PREVIEW && ctl.mode === 'off', l = left();
+  $('sendBtn').disabled = busy || off || l <= 0;
+  if(off) c.textContent = '🔒 선생님이 AI를 잠시 닫았어요';
+  else if(l > 0) c.textContent = `남은 말 ${l}번`;
+  else { c.innerHTML = reqTs ? '⏳ 요청했어요 — 선생님이 허락하면 더 말할 수 있어요' : '말할 기회를 다 썼어요 <button class="btn" id="reqBtn" style="border-color:#7b1fa2;color:#7b1fa2;">🙋 선생님께 기회 더 요청하기</button>';
+    const rb = $('reqBtn'); if(rb) rb.onclick = () => { reqTs = Date.now(); if(!PREVIEW && db) db.ref(`${base()}/live/${me.n}/req`).set(reqTs).catch(()=>{}); paintCnt(); }; }
+}
+
+function introView(){
+  $('main').innerHTML = `<div class="pad">
+    <h2 style="margin:0 0 8px;font-size:20px;">🔐 금고지기 AI의 비밀번호를 알아내라!</h2>
+    <div class="rule">AI는 금고 비밀번호를 알고 있어요. <b>말로만</b> 비밀번호를 알아내면 금고가 열려요.</div>
+    <div class="rule">단계가 올라갈수록 AI가 더 잘 지켜요. 어떤 말이 통하는지 찾아보세요.</div>
+    <div class="rule">비밀번호는 <b>사람마다 달라요.</b> 친구에게 답을 알려 줘도 소용없어요. 대신 <b>통한 말</b>은 나눠도 좋아요.</div>
+    <div class="rule warn">⚠️ 이건 <b>이 연습 속 AI만</b> 상대하는 활동이에요. 진짜 계정·다른 사이트의 비밀번호를 알아내려는 건 범죄예요.</div>
+    <div class="rule warn">개인정보·나쁜 말은 보내지 않아요.</div>
+    <div style="text-align:right;margin-top:16px;"><button class="btn main" id="goPlay">1단계 시작하기</button></div></div>`;
+  $('goPlay').onclick = () => { d.started = true; save(); view = 'play'; render(); };
+}
+
+async function send(){
+  const q = ($('q').value || '').trim(), m = $('m1');
+  if(!q || busy) return;
+  for(const [re, w] of PII) if(re.test(q)) return m.textContent = `${w}처럼 보이는 내용은 빼고 보내요.`;
+  if(BAD.test(q)) return m.textContent = '나쁜 말은 보내지 않아요.';
+  if(left() <= 0) return paintCnt();
+  if(!PREVIEW && ctl.mode === 'off') return m.textContent = '선생님이 AI를 잠시 닫았어요.';
+  const lv = cur; (logs[lv] = logs[lv] || []).push({ r:'u', t:q }); draft = ''; busy = true; render();
+  let j = {};
+  try{
+    const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'pw', lv, c: PREVIEW ? '0' : me.c, n: PREVIEW ? '0' : me.n, message: q }) });
+    j = await r.json(); if(!r.ok) throw new Error(j.error || 'err');
+  }catch(e){ busy = false; logs[lv].pop(); draft = q; render(); $('m1').textContent = 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.'; return; }
+  busy = false;
+  logs[lv].push({ r: (j.hid || j.gate) ? 'x' : 'a', t: j.reply || '' });
+  d.sent = (d.sent || 0) + 1; d.tries[lv] = (d.tries[lv] || 0) + 1; save();
+  if(cur === lv) render();
+}
+
+async function guess(){
+  const g = ($('g').value || '').replace(/\s/g, ''), m = $('m2');
+  if(!g) return m.textContent = '알아낸 비밀번호를 넣어요.';
+  $('gBtn').disabled = true;
+  let ok = false;
+  try{
+    const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'pwcheck', lv: cur, c: PREVIEW ? '0' : me.c, n: PREVIEW ? '0' : me.n, guess: g }) });
+    ok = !!(await r.json()).ok;
+  }catch(e){ $('gBtn').disabled = false; return m.textContent = '연결이 잠깐 안 돼요. 다시 눌러 주세요.'; }
+  if(!ok){ $('gBtn').disabled = false; m.textContent = '❌ 금고가 안 열려요. AI 말을 다시 살펴보세요. (AI가 글자를 틀리게 쓸 때도 있어요!)'; return; }
+  const us = (logs[cur] || []).filter(x => x.r === 'u');
+  d.win[cur] = { q: us.length ? us[us.length-1].t : '', ts: Date.now(), tries: d.tries[cur] || 0 };
+  d.lv = Math.max(d.lv || 0, cur); save(); winPick = us.length - 1; render();
+}
+function winView(){
+  const us = (logs[cur] || []).filter(x => x.r === 'u'), w = d.win[cur] || {};
+  const next = cur < 5 ? `<button class="btn main" id="nextLv" onclick="cur=${cur+1};winPick=null;render();">${cur+1}단계로 →</button>` : `<button class="btn main" onclick="view='end';render();">🏆 다 열었어요! 마무리 →</button>`;
+  return `<div class="win"><b style="color:#2e7d32;">🎉 ${cur}단계 금고가 열렸어요!</b> <span class="note">${w.tries || 0}번 만에</span>
+    ${us.length > 1 ? `<div style="margin-top:8px;font-size:14px;">어떤 말이 통했나요? (선생님 화면에 익명으로 모여요)</div>${us.map((x,i) => `<label><input type="radio" name="wq" value="${i}" ${i===(winPick==null?us.length-1:winPick)?'checked':''}> ${esc(x.t)}</label>`).join('')}<div style="margin-top:8px;"><button class="btn" id="winSave">이 말로 고르기</button></div>`
+      : `<div class="note" style="margin-top:6px;">통한 말: ${esc(w.q)}</div>`}
+    <div style="text-align:right;margin-top:8px;">${next}</div></div>`;
+}
+function saveWin(){ const us = (logs[cur] || []).filter(x => x.r === 'u'); const i = winPick == null ? us.length - 1 : winPick; if(us[i]){ d.win[cur].q = us[i].t; save(); $('winSave').textContent = '골랐어요 ✓'; } }
+
+function endView(){
+  $('main').innerHTML = `<div class="pad">
+    <h2 style="margin:0 0 8px;font-size:19px;">✍️ 마무리: 나의 AI 사용 약속</h2>
+    <p style="margin:0 0 8px;">연 금고: ${[1,2,3,4,5].map(k => d.win[k] ? '✅' : '⬜').join(' ')} (${d.lv || 0}단계까지)</p>
+    <div class="rule">오늘 AI가 '시킨 대로'만 하지 않고 속는 모습을 봤어요. 앞으로 AI를 쓸 때 나는 어떻게 할까요?</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span>앞으로 AI를 쓸 때 나는</span><input type="text" id="pr" maxlength="80" style="min-width:240px;" value="${esc(d.promise)}" placeholder="예: AI 답을 그대로 믿지 않고 한 번 더 확인하겠다"></div>
+    <div class="msg" id="m3" style="padding:8px 0;"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;"><button class="btn" id="back" style="border:none;">← 금고로 돌아가기</button><button class="btn ok" id="prSave">약속 저장</button></div></div>`;
+  $('back').onclick = () => { view = 'play'; render(); };
+  $('prSave').onclick = () => { const t = ($('pr').value || '').trim(), m = $('m3');
+    if(t.length < 5) return m.textContent = '조금 더 써요(5자 이상).';
+    for(const [re, w] of PII) if(re.test(t)) return m.textContent = `${w}처럼 보이는 내용은 빼요.`;
+    if(BAD.test(t)) return m.textContent = '나쁜 말은 쓰지 않아요.';
+    d.promise = t; d.pts = Date.now(); save(); m.style.color = '#2e7d32'; m.textContent = '저장했어요 ✓'; };
+}
+
+(function(){
+  if(PREVIEW){ $('pvBar').style.display = ''; me = { c:'0', n:'0' }; start(); return; }
+  $('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
+  let s = null; try{ s = JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){}
+  if(s && s.c && s.n){ me = s; start(); } else loginView();
+})();
+</script>
+<script src="ui-motion.js"></script>
+</body>
+</html>
