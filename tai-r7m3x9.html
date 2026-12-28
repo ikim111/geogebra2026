@@ -43,7 +43,7 @@
 </style>
 </head>
 <body>
-<header><h1>🤖 AI와 함께 생각하기 · 교사</h1><a href="aimake.html?preview=1" target="_blank">👀 1부 학생 화면</a> <a href="aicheck.html?preview=1" target="_blank" style="margin-left:8px;">👀 2부 학생 화면</a> <button class="plain" id="introBtn" style="margin-left:8px;">📽 1부 도입 화면</button></header>
+<header><h1>🤖 AI와 함께 생각하기 · 교사</h1><a href="aimake.html?preview=1" target="_blank">👀 1부 학생 화면</a> <a href="aitest.html?preview=1" target="_blank" style="margin-left:8px;">👀 2부 학생 화면</a> <button class="plain" id="introBtn" style="margin-left:8px;">📽 1부 도입 화면</button></header>
 <div id="intro" style="display:none;position:fixed;inset:0;background:#000;z-index:60;align-items:center;justify-content:center;">
   <img id="introImg" alt="도입 화면" style="max-width:100vw;max-height:100vh;object-fit:contain;cursor:pointer;">
   <div id="introNav" style="position:fixed;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:8px;opacity:.35;" onmouseenter="this.style.opacity=1" onmouseleave="this.style.opacity=.35">
@@ -102,7 +102,7 @@
     <div class="grid" id="t2grid"></div><div class="conv" id="t2conv"></div>
   </div>
   <div class="box" style="border-left-color:#00897b;">
-    <div class="row"><b id="l2t">🔍 2부 따져 보고 정하기</b> <button class="plain" id="l2tv">📺 약속 TV</button> <a class="plain" href="aicheck.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">번호를 누르면 그 학생의 질문·확인·판단이 보여요 (학생 화면: aicheck.html)</span></div>
+    <div class="row"><b id="l2t">🔍 (옛 2부, 지금 안 씀) 따져 보고 정하기</b> <button class="plain" id="l2tv">📺 약속 TV</button> <a class="plain" href="aicheck.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">번호를 누르면 그 학생의 질문·확인·판단이 보여요 (학생 화면: aicheck.html)</span></div>
     <div class="grid" id="l2grid"></div><div class="conv" id="l2conv"></div>
   </div>
   <div class="box ai">
@@ -225,7 +225,7 @@ function arr2(x){ return Array.isArray(x) ? x.filter(Boolean) : x ? Object.value
 function paintL2(){
   const nums = Array.from({length:32},(_,i)=>String(i+1)); Object.keys(l2).forEach(n => { if(!nums.includes(n)) nums.push(n); });
   const done = Object.keys(l2).filter(n => l2[n] && l2[n].done).length;
-  $('l2t').textContent = `🔍 2부 따져 보고 정하기 · ${cls}반 (시작 ${Object.keys(l2).length}명, 제출 ${done}명)`;
+  $('l2t').textContent = `🔍 (옛 2부, 지금 안 씀) 따져 보고 정하기 · ${cls}반 (시작 ${Object.keys(l2).length}명, 제출 ${done}명)`;
   $('l2grid').innerHTML = nums.map(n => { const r = l2[n]; return `<button class="stu ${r?'has':'none'} ${l2pick===n?'sel':''}" data-l2="${n}"><b>${n}번</b>${r ? (r.done ? '✓ 제출' : L2N[Math.min(5, +r.step||0)]) : '—'}</button>`; }).join('');
   document.querySelectorAll('[data-l2]').forEach(b => b.onclick = () => { l2pick = l2pick === b.dataset.l2 ? null : b.dataset.l2; paintL2(); });
   const c = $('l2conv'), r = l2pick && l2[l2pick];
