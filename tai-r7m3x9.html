@@ -93,6 +93,10 @@
     <div class="row"><b id="pt">🔗 학생이 내보낸 도구</b> <span class="note">확인하고 [열기]를 눌러야 주소·QR로 누구나 볼 수 있어요. 학생이 고쳐서 다시 내면 다시 닫혀요. (만들기 화면: aimake.html)</span></div>
     <div id="pubList"></div>
   </div>
+  <div class="box" style="border-left-color:#7b1fa2;">
+    <div class="row"><b id="t2t">🧪 2부 내 도구 시험하고 고치기</b> <button class="plain" id="t2tv">📺 약속 TV</button> <a class="plain" href="aitest.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">칸 = 지금 단계 · 받은 의견 수. 번호를 누르면 시험 기록·고칠 것·약속이 보여요 (aitest.html)</span></div>
+    <div class="grid" id="t2grid"></div><div class="conv" id="t2conv"></div>
+  </div>
   <div class="box" style="border-left-color:#00897b;">
     <div class="row"><b id="l2t">🔍 2부 따져 보고 정하기</b> <button class="plain" id="l2tv">📺 약속 TV</button> <a class="plain" href="aicheck.html?preview=1" target="_blank" style="text-decoration:none;">👀 학생 화면</a> <span class="note">번호를 누르면 그 학생의 질문·확인·판단이 보여요 (학생 화면: aicheck.html)</span></div>
     <div class="grid" id="l2grid"></div><div class="conv" id="l2conv"></div>
@@ -127,7 +131,7 @@ function selectClass(c){
   bestRef && bestRef.off(); bestRef = null;
   ctlRef.on('value', s => { ctl = def(s.val() || {}); listenBest(); paint(); });
   listenBest();
-  listenPub(); listenL2();
+  listenPub(); listenL2(); listenT2();
   stuRef = db.ref(`rooms/${cls}__aiclass/students`);
   stuRef.on('value', s => { stuData = s.val() || {}; paint(); });
 }
@@ -166,6 +170,37 @@ function paintPub(){
       <button class="plain" data-pub="${p.id}" data-on="${on?1:0}">${on?'닫기':'열기'}</button></div>`; }).join('') : '<div class="note">아직 없어요.</div>';
   document.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => db.ref(`rooms/__aipub/${b.dataset.pub}/on`).set(b.dataset.on !== '1'));
 }
+// 🧪 새 2부(2026-12-28 선생님 '1부랑 이어서'): rooms/{반}__aiclass/t2/{번호}, 친구 의견 fb2/{받는}/{보낸}, 약속 promise3/{번호}
+let t2Ref = null, f2Ref = null, p3Ref = null, t2 = {}, f2 = {}, p3 = {}, t2pick = null;
+const T2N = ['① 망가뜨리기', '② 친구 도구', '③ 고치기', '④ 약속'];
+const obj = v => Array.isArray(v) ? Object.assign({}, v) : (v || {});
+function listenT2(){
+  [t2Ref, f2Ref, p3Ref].forEach(r => r && r.off()); t2pick = null;
+  t2Ref = db.ref(`rooms/${cls}__aiclass/t2`); t2Ref.on('value', s => { t2 = obj(s.val()); paintT2(); });
+  f2Ref = db.ref(`rooms/${cls}__aiclass/fb2`); f2Ref.on('value', s => { f2 = obj(s.val()); paintT2(); });
+  p3Ref = db.ref(`rooms/${cls}__aiclass/promise3`); p3Ref.on('value', s => { p3 = obj(s.val()); paintT2(); });
+}
+function paintT2(){
+  const nums = Array.from({length:32},(_,i)=>String(i+1)); Object.keys(t2).forEach(n => { if(!nums.includes(n)) nums.push(n); });
+  const done = Object.keys(t2).filter(n => t2[n] && t2[n].done).length, fc = n => Object.keys(obj(f2[n])).length;
+  $('t2t').textContent = `🧪 2부 내 도구 시험하고 고치기 · ${cls}반 (시작 ${Object.keys(t2).length}명, 제출 ${done}명)`;
+  $('t2grid').innerHTML = nums.map(n => { const r = t2[n]; return `<button class="stu ${r?'has':'none'} ${t2pick===n?'sel':''}" data-t2="${n}"><b>${n}번</b>${r ? (r.done ? '✓ 제출' : T2N[Math.min(3, +r.step||0)]) + (r.src==='practice'?' · 연습':'') + `<br>의견 ${fc(n)}` : '—'}</button>`; }).join('');
+  document.querySelectorAll('[data-t2]').forEach(b => b.onclick = () => { t2pick = t2pick === b.dataset.t2 ? null : b.dataset.t2; paintT2(); });
+  const c = $('t2conv'), r = t2pick && t2[t2pick];
+  if(!r){ c.innerHTML = '<div class="note">번호를 누르면 보여요.</div>'; return; }
+  const line = (k, v) => `<div style="margin:4px 0;font-size:14px;"><b>${k}</b> ${esc(v||'—')}</div>`, fx = r.fixes || {};
+  const tests = arr2(r.tests), got = Object.values(obj(f2[t2pick])), gave = Object.keys(f2).filter(to => obj(f2[to])[t2pick]).map(to => ({ to, f: f2[to][t2pick] }));
+  c.innerHTML = line('도구:', r.src === 'practice' ? '연습 도구(용돈 계산기)' : '1부 내 도구')
+    + `<div style="font-size:14px;margin-top:6px;"><b>① 시험한 것</b></div>` + (tests.map(t => `<div style="font-size:14px;">· ${esc(t.in)} → ${esc(t.out)} <span class="note">${t.ok?'괜찮아요':'이상해요'}${fx[t.id]?' · '+(fx[t.id]==='fix'?'고친다':'그대로'):''}</span></div>`).join('') || '<div class="note">없음</div>')
+    + `<div style="font-size:14px;margin-top:6px;"><b>② 받은 의견</b> <span class="note">(학생 화면엔 보낸 사람 안 보임)</span></div>` + (got.map(f => `<div style="font-size:14px;">· 😕 ${esc(f.bad)} / 👍 ${esc(f.good)}</div>`).join('') || '<div class="note">없음</div>')
+    + `<div style="font-size:14px;margin-top:6px;"><b>② 남긴 의견</b></div>` + (gave.map(x => `<div style="font-size:14px;">· ${x.to}번 도구에: 😕 ${esc(x.f.bad)} / 👍 ${esc(x.f.good)}</div>`).join('') || '<div class="note">없음</div>')
+    + line('③ 그대로 두는 이유:', r.keepWhy) + line('④ 고친 것:', r.fixNote) + line('약속:', (p3[t2pick] || {}).t || r.pr);
+}
+$('t2tv').onclick = () => {
+  const ks = Object.keys(p3).filter(k => p3[k] && p3[k].t).sort((a,b) => Object.keys(p3[b].likes||{}).length - Object.keys(p3[a].likes||{}).length);
+  $('tvList').innerHTML = ks.map(k => `<div style="background:#fff;color:#222;border-radius:14px;padding:14px 18px;margin:12px 0;"><b style="color:#f9a825;">👍 ${Object.keys(p3[k].likes||{}).length}</b>&nbsp; ${esc(p3[k].t)}</div>`).join('') || '아직 없어요.';
+  document.querySelector('#tv h2').textContent = '🤝 우리 반 AI 사용 약속'; $('tv').style.display = 'block';
+};
 // 🔍 2부(2026-12-28): rooms/{반}__aiclass/l2b/{번호}, 약속 promise2/{번호}
 let l2Ref = null, p2Ref = null, l2 = {}, p2 = {}, l2pick = null;
 const L2N = ['① 내 생각', '② AI 계획', '③ 질문', '④ 확인', '⑤ 판단', '⑥ 약속'];

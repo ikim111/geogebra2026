@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧪 AI 수업 2부 · 내 도구 시험하고 고치기</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧪</text></svg>">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<!-- 🧪 AI 활용 수업 2부(2026-12-28 선생님 '1부랑 이어서'): 1부에서 만든 내 도구를 ① 망가뜨려 보고 ② 친구 도구 2개에 의견(익명) ③ 고칠 것/그대로(+이유) 정해 AI에게 고쳐 달라 ④ 갤러리 다시 올리기·약속.
+     읽기: rooms/{반}__aiclass/build/{번호}/v(1부 판)·gal. 쓰기: t2/{번호}={step,src,tests,targets,fixes,keepWhy,fixNote,ts,done}
+           친구 의견 fb2/{받는 번호}/{보낸 번호}={bad,good,ts} · 고친 판은 1부와 같은 build/{번호}/v/{i}(연습 도구는 t2/{번호}/pv) · 약속 promise3/{번호}={t,ts,likes}
+     1부 도구가 없으면 연습 도구(aiclass-practice.html, AI가 만든 용돈 계산기). AI는 _ai-class.js mode:'build'. ?preview=1 = 저장 안 함. -->
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1a237e;margin:0;color:#222;line-height:1.55;}
+  header{color:#fff;padding:8px 16px;display:flex;align-items:center;gap:8px;max-width:1200px;margin:0 auto;}
+  header h1{font-size:16px;margin:0;flex:1;}
+  header a,header button{color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 10px;background:none;font-family:inherit;cursor:pointer;min-height:36px;}
+  .pv{background:#fff8e1;color:#e65100;font-size:12.5px;text-align:center;padding:6px;}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 12px 16px;}
+  .card{background:#fff;border-radius:14px;overflow:hidden;}
+  .goal{padding:10px 16px;border-bottom:1px solid #e0e3f0;font-size:13px;color:#555;}
+  .goal b{color:#1a237e;}
+  .sb{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid #e0e3f0;}
+  .sb span{flex:1;text-align:center;border:2px solid #cfd3dc;color:#888;border-radius:10px;padding:6px 2px;font-size:13.5px;font-weight:bold;}
+  .sb span.now{background:#1565c0;border-color:#1565c0;color:#fff;}
+  .sb span.done{border-color:#2e7d32;color:#2e7d32;}
+  .bench{display:grid;grid-template-columns:420px 1fr;min-height:calc(100vh - 190px);}
+  @media(max-width:900px){.bench{grid-template-columns:1fr;}.sb span{font-size:12px;}}
+  .side{padding:16px;border-right:1px solid #e0e3f0;display:flex;flex-direction:column;gap:12px;min-width:0;}
+  .stage{background:#f5f6fa;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;}
+  .stage .bar{display:flex;gap:8px;align-items:center;font-size:13px;color:#555;flex-wrap:wrap;}
+  .stage iframe{flex:1;width:100%;min-height:440px;border:3px solid #7b1fa2;border-radius:12px;background:#fff;}
+  .stage iframe.old{border-color:#b0bec5;}
+  .two{display:flex;gap:12px;flex:1;}
+  .two>div{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .cap{font-size:12.5px;color:#666;font-weight:bold;}
+  h3{margin:0;font-size:17px;color:#1a237e;}
+  h3 small{font-size:12px;color:#888;font-weight:normal;}
+  .todo{font-size:14px;}
+  .todo b{color:#1565c0;}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;}
+  .chips span{border:1px solid #1565c0;color:#1565c0;border-radius:16px;padding:4px 12px;font-size:13px;}
+  textarea,input[type=text]{width:100%;border:2px solid #cfd3dc;border-radius:10px;padding:8px 10px;font-size:15px;font-family:inherit;}
+  textarea{min-height:48px;resize:vertical;}
+  .trow{display:flex;gap:6px;align-items:center;}
+  .trow input{flex:1;min-width:0;}
+  .btn{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:8px 16px;min-height:48px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer;}
+  .btn.main{background:#1565c0;color:#fff;}
+  .btn.ok{background:#2e7d32;border-color:#2e7d32;color:#fff;}
+  .btn.txt{border-color:transparent;}
+  .btn.sm{min-height:44px;padding:4px 10px;font-size:13.5px;}
+  .btn:disabled{border:2px dashed #bbb;background:#fff;color:#999;cursor:default;}
+  .seg{display:inline-flex;border:2px solid #1565c0;border-radius:10px;overflow:hidden;flex-shrink:0;}
+  .seg button{border:0;background:#fff;color:#1565c0;font-weight:bold;padding:4px 12px;min-height:44px;cursor:pointer;font-family:inherit;font-size:13.5px;}
+  .seg button.on{background:#1565c0;color:#fff;}
+  .seg button+button{border-left:2px solid #1565c0;}
+  .list{display:flex;flex-direction:column;gap:6px;}
+  .it{border:1px solid #e0e3f0;border-radius:10px;padding:6px 8px;font-size:13.5px;display:flex;gap:8px;align-items:center;}
+  .it .t{flex:1;min-width:0;word-break:keep-all;}
+  .tag{font-size:11.5px;border-radius:8px;padding:0 6px;border:1px solid #888;color:#666;white-space:nowrap;}
+  .tag.bad{border-color:#c62828;color:#c62828;}
+  .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:8px;}
+  .why{font-size:12.5px;color:#e65100;}
+  .note{font-size:12.5px;color:#777;}
+  .msg{font-size:13.5px;color:#c62828;min-height:1em;}
+  .m{padding:8px 12px;border-radius:14px;font-size:14px;max-width:92%;white-space:pre-wrap;word-break:keep-all;}
+  .m.u{background:#e3f2fd;align-self:flex-end;}
+  .m.a{background:#f3e5f5;align-self:flex-start;}
+  .m.a::before{content:"🤖 ";}
+  .wait{flex:1;border-radius:12px;background:rgba(30,30,46,.92);color:#cdd6f4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:440px;}
+  .wait b{font-size:34px;color:#cba6f7;}
+  .prm{font-size:16px;line-height:1.9;}
+  .like{border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:8px;min-height:44px;font-weight:bold;cursor:pointer;font-family:inherit;padding:0 10px;}
+  .like.on{background:#1565c0;color:#fff;}
+  select{min-height:48px;font-size:16px;padding:8px;border:2px solid #cfd3dc;border-radius:10px;}
+</style>
+</head>
+<body>
+<div id="pvBar" class="pv" style="display:none;">👀 미리보기예요 — 저장되지 않아요</div>
+<header><h1>🧪 AI 수업 2부 · 내 도구 시험하고 고치기</h1><span id="who" style="font-size:13px;"></span><button id="outBtn" style="display:none;">번호 바꾸기</button><a href="student.html">목차</a></header>
+<div class="wrap"><div class="card" id="main"></div></div>
+<script src="aisandbox.js"></script>
+<script>
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest' };
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.get('preview') === '1';
+const KEY = 'ggb_aiclass_v1';
+const FIX_LIMIT = 10;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PII = [
+  [/0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/, '전화번호'], [/[\w.+-]+@[\w-]+\.[\w.]+/, '이메일'],
+  [/[가-힣]{1,10}(중학교|초등학교|고등학교)|신도림/, '학교 이름'], [/(\d{6}[-\s]?[1-4]\d{6})/, '주민번호'],
+  [/[가-힣]+(로|길)\s?\d+(-\d+)?|[가-힣]+(동|구)\s?\d+[-\s]\d+/, '주소']
+];
+/* 친구 의견 막기: 번호·반 지목, 비방 낱말 */
+const BAD = [[/\d+\s*(번|반)/, '번호·반'], [/(씨발|시발|ㅅㅂ|병신|ㅂㅅ|개새|좆|존나|ㅈㄴ|미친|ㅁㅊ|꺼져|죽어|멍청|바보|찐따|노잼|쓰레기|별로임|구림|못생|븅|느금|니애미|ㄴㄱㅁ)/, '놀리거나 나쁜 말']];
+const TRY = ['빈칸으로 누르기', '0', '-5', '99999999', '글자 abc', '소수 2.5', '버튼 여러 번 빨리'];
+const STEPS = ['① 내 도구 망가뜨리기', '② 친구 도구 써 보기', '③ 고칠 것 정하고 부탁', '④ 다시 올리기 · 약속'];
+/* ⏎ 엔터 = 보내기, Shift+엔터 = 줄바꿈(aimake와 같음) */
+function enterSend(ta, fn){ if(!ta || ta.dataset.es) return; ta.dataset.es = '1'; let pend = false, last = 0, shift = false;
+  const go = () => { pend = false; const n = Date.now(); if(n - last < 500) return; last = n; fn(); };
+  ta.addEventListener('keydown', e => { shift = e.shiftKey; if(e.key !== 'Enter' && e.keyCode !== 13) return; if(e.shiftKey) return;
+    if(e.isComposing || e.keyCode === 229){ pend = true; return; } e.preventDefault(); go(); });
+  ta.addEventListener('keyup', e => { shift = e.shiftKey; });
+  ta.addEventListener('compositionend', () => { if(pend) setTimeout(go, 0); });
+  ta.addEventListener('beforeinput', e => { if(e.inputType === 'insertLineBreak' && !shift){ e.preventDefault(); setTimeout(go, 0); } });
+}
+
+let db = null, me = null, ctl = { mode:'general' };
+let vers = [], pv = [], gal = {}, fbIn = {}, myOut = {}, prom = {}, practice = '';
+let d = { step:0, src:'', tests:[], targets:[], fixes:{}, keepWhy:'', fixNote:'', done:false };
+let busy = false, tIdx = 0, waitT = null, saveT = null, view = 'cmp';
+
+async function getDB(){
+  if(db) return db;
+  if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
+  return db = firebase.database();
+}
+const base = () => `rooms/${me.c}__aiclass`;
+const arr = v => (Array.isArray(v) ? v : Object.keys(v || {}).sort((a,b)=>+a-+b).map(k => v[k])).filter(Boolean);
+const save = () => { d.ts = Date.now(); if(PREVIEW) return; clearTimeout(saveT); saveT = setTimeout(() => db.ref(`${base()}/t2/${me.n}`).set(d).catch(()=>{}), 400); };
+const myVers = () => d.src === 'practice' ? pv : vers;
+const curHtml = () => { const v = myVers(); return v.length ? v[v.length-1].html : practice; };
+const firstHtml = () => d.src === 'practice' ? practice : (d.v0 != null && vers[d.v0] ? vers[d.v0].html : curHtml());
+
+function loginView(){
+  let prof = null; try{ prof = JSON.parse(localStorage.getItem('ggb_profile_v1')||'null'); }catch(e){}
+  const c0 = prof && prof.classNo || '', n0 = prof && prof.number || '';
+  $('main').innerHTML = `<div style="padding:24px;"><h2 style="margin:0 0 8px;font-size:19px;">반과 번호를 골라 주세요</h2>
+    <p style="font-size:13.5px;color:#666;">1부와 같은 반·번호로 들어가면 내가 만든 도구가 나와요.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;"><select id="cSel"><option value="">반</option>${Array.from({length:12},(_,i)=>`<option ${String(i+1)===String(c0)?'selected':''} value="${i+1}">${i+1}반</option>`).join('')}</select>
+    <select id="nSel"><option value="">번호</option>${Array.from({length:35},(_,i)=>`<option ${String(i+1)===String(n0)?'selected':''} value="${i+1}">${i+1}번</option>`).join('')}</select>
+    <button class="btn main" id="goBtn">들어가기</button></div><div id="lm" class="msg"></div></div>`;
+  $('goBtn').onclick = () => { const c = $('cSel').value, n = $('nSel').value; if(!c || !n){ $('lm').textContent = '반과 번호를 모두 골라 주세요.'; return; }
+    me = { c, n }; try{ localStorage.setItem(KEY, JSON.stringify(me)); }catch(e){} start(); };
+}
+
+async function start(){
+  $('who').textContent = PREVIEW ? '미리보기' : `${me.c}반 ${me.n}번`; $('outBtn').style.display = PREVIEW ? 'none' : '';
+  try{ practice = await (await fetch('aiclass-practice.html')).text(); }catch(e){ practice = '<p>연습 도구를 못 불러왔어요. 새로고침해 주세요.</p>'; }
+  if(PREVIEW){ demo(); }
+  else {
+    try{
+      await getDB();
+      vers = arr((await db.ref(`${base()}/build/${me.n}/v`).once('value')).val());
+      const t = (await db.ref(`${base()}/t2/${me.n}`).once('value')).val(); if(t) d = Object.assign(d, t);
+      d.tests = arr(d.tests); d.targets = arr(d.targets); d.fixes = d.fixes || {};
+      pv = arr(d.pv);
+      db.ref(`${base()}/gal`).on('value', s => { gal = s.val() || {}; if(d.step === 1) render(); });
+      db.ref(`${base()}/fb2`).on('value', s => { const all = s.val() || {}; fbIn = all[me.n] || {}; myOut = {}; Object.keys(all).forEach(to => { if(all[to][me.n]) myOut[to] = all[to][me.n]; }); window.__fbAll = all; if(d.step === 1 || d.step === 2) render(); });
+      db.ref(`${base()}/promise3`).on('value', s => { prom = s.val() || {}; if(d.step === 3) render(); });
+      db.ref(`${base()}/control`).on('value', s => { ctl = s.val() || { mode:'general' }; });
+    }catch(e){ $('main').innerHTML = `<div style="padding:24px;" class="msg">연결이 안 돼요. 새로고침해 주세요.</div>`; return; }
+  }
+  if(!d.src && !vers.length) d.src = '';   // 고르기 화면
+  if(d.src === 'mine' && d.v0 == null) d.v0 = vers.length - 1;
+  render();
+}
+function demo(){
+  vers = [{ q:'방학 용돈 계산기 만들어 줘', html: practice }];
+  gal = { '7': { title:'집중 타이머', html:'<h2>⏱ 집중 타이머</h2><input id="m" placeholder="몇 분?"><button onclick="document.getElementById(\'o\').textContent=(+document.getElementById(\'m\').value)+\'분 시작!\'">시작</button><p id="o"></p>' },
+          '12': { title:'틀린 단어 퀴즈', html:'<h2>📝 단어 퀴즈</h2><p>apple = ?</p><input><button>확인</button>' } };
+  fbIn = { '3': { bad:'빈칸으로 누르면 0원이라고 나와요', good:'결과가 크게 보여서 좋아요' } };
+  prom = { '3': { t:'숫자 칸에는 0이랑 빈칸을 꼭 넣어 보겠다', likes:{a:1,b:1} }, '9': { t:'AI가 다 됐다고 해도 직접 눌러 보고 쓰겠다', likes:{a:1} } };
+}
+
+/* 화면 */
+function render(){
+  const k = d.step;
+  const sb = `<div class="sb">${STEPS.map((t,i) => `<span class="${i===k?'now':i<k?'done':''}">${i<k?'✓ ':''}${t}</span>`).join('')}</div>`;
+  let side = '', stage = '';
+  if(!d.src){
+    side = `<h3>시작하기</h3><div class="todo">${vers.length ? `1부에서 만든 <b>내 도구(${vers.length}판)</b>로 시작해요.` : '1부에서 만든 도구가 없어요. <b>연습 도구</b>(AI가 만든 용돈 계산기)로 해요.'}</div>
+      <div class="foot"><span></span>${vers.length ? `<button class="btn txt" id="usePr">연습 도구로 하기</button><button class="btn main" id="useMine">내 도구로 시작 ▶</button>` : `<button class="btn main" id="usePr">연습 도구로 시작 ▶</button>`}</div>`;
+    stage = `<div class="bar">🖥 ${vers.length ? '내 도구 (1부 마지막 판)' : '연습 도구'}</div><iframe id="fr" sandbox="allow-scripts" title="도구"></iframe>`;
+  } else if(k === 0){
+    const n = d.tests.length;
+    side = `<h3>① 내 도구 망가뜨리기 <small>8분</small></h3>
+      <div class="todo">오른쪽 도구에 <b>이상한 값</b>을 넣어 봐요. 어디서 고장 나는지 찾는 사람이 진짜 개발자!</div>
+      <div class="chips">${TRY.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+      <div class="list">${d.tests.map((t,i) => `<div class="it"><span class="t"><b>${esc(t.in)}</b> → ${esc(t.out)}</span><span class="tag ${t.ok?'':'bad'}">${t.ok?'괜찮아요':'이상해요'}</span><button class="btn txt sm" data-del="${i}">지우기</button></div>`).join('')}</div>
+      <div class="trow"><input type="text" id="tin" maxlength="40" placeholder="넣은 것 (예: 몇 주에 -3)"></div>
+      <div class="trow"><input type="text" id="tout" maxlength="60" placeholder="어떻게 됐나 (예: −15000원이 나옴)"></div>
+      <div class="trow"><span class="seg"><button data-ok="0">이상해요</button><button data-ok="1">괜찮아요</button></span><span class="note">눌러서 기록</span></div>
+      <div class="msg" id="m0"></div>
+      <div class="note">💡 다 잘 되면 "괜찮아요"도 좋은 기록이에요. 3개 넣어 보면 다음으로.</div>
+      <div class="foot"><span class="why">${n < 3 ? `👉 ${3-n}개 더 기록하면 다음` : ''}</span><button class="btn ${n>=3?'main':''}" id="next" ${n<3?'disabled':''}>다음 ▶</button></div>`;
+    stage = `<div class="bar">🖥 ${d.src==='practice'?'연습 도구':'내 도구'} <span style="flex:1"></span><button class="btn txt sm" id="reload">↺ 처음 상태로</button></div><iframe id="fr" sandbox="allow-scripts" title="내 도구"></iframe>`;
+  } else if(k === 1){
+    pickTargets();
+    const tg = d.targets, done = tg.filter(n => myOut[n]).length;
+    if(!tg.length){
+      side = `<h3>② 친구 도구 써 보기 <small>12분</small></h3><div class="todo">아직 우리 반 갤러리에 친구 도구가 없어요. 잠깐 기다리거나 다음으로 넘어가요.</div>
+        <div class="foot"><button class="btn txt" id="prev">◀ 이전</button><button class="btn main" id="next">다음 ▶</button></div>`;
+      stage = `<div class="wait" style="background:#fff;color:#999;border:3px dashed #cfd3dc;">갤러리에 친구 도구가 올라오면 여기에 나와요</div>`;
+    } else {
+      tIdx = Math.min(tIdx, tg.length-1); const cur = tg[tIdx], g = gal[cur] || {}, mine = myOut[cur] || {};
+      side = `<h3>② 친구 도구 써 보기 <small>12분</small></h3>
+        <div class="todo">우리 반 갤러리에서 <b>${tg.length}개</b>가 골라졌어요(의견을 덜 받은 도구부터). 써 보고 한 줄씩 남겨요. <b>누가 남겼는지는 안 보여요.</b></div>
+        <div class="seg">${tg.map((n,i) => `<button data-ti="${i}" class="${i===tIdx?'on':''}">${myOut[n]?'✓ ':''}도구 ${i+1}</button>`).join('')}</div>
+        <div class="todo"><b>이럴 때 이상해요</b></div><textarea id="fbBad" rows="2" maxlength="120" placeholder="예: 0분을 넣고 시작하면 바로 끝이 떠요">${esc(mine.bad)}</textarea>
+        <div class="todo"><b>이건 좋아요</b></div><textarea id="fbGood" rows="1" maxlength="80" placeholder="예: 남은 시간이 크게 보여서 좋아요">${esc(mine.good)}</textarea>
+        <div class="note">🚫 이름·번호·전화·나쁜 말은 못 보내요. 이상한 게 없으면 "잘 돼요, ○○ 넣어 봤어요"라고 써요.</div>
+        <div class="msg" id="m1"></div>
+        <div class="foot"><button class="btn txt" id="prev">◀ 이전</button><button class="btn ${mine.bad?'':'main'}" id="fbSend">${mine.bad?'고쳐서 남기기':'남기기'}</button><button class="btn ${done>=tg.length?'main':''}" id="next" ${done<tg.length?'disabled':''}>다음 ▶</button></div>
+        ${done<tg.length?`<div class="why">👉 ${tg.length-done}개 더 남기면 다음</div>`:''}`;
+      stage = `<div class="bar">🖼 친구 도구: <b>${esc(g.title||'도구')}</b> <span class="note">(이름·번호 없음, 친구 도구에 적은 건 저장 안 돼요)</span></div><iframe id="fr" sandbox="allow-scripts" title="친구 도구"></iframe>`;
+    }
+  } else if(k === 2){
+    const items = issues(), picked = items.filter(x => d.fixes[x.id] === 'fix'), kept = items.filter(x => d.fixes[x.id] === 'keep');
+    const mv = myVers(), changed = mv.length > (d.src==='practice' ? 0 : (d.v0||0) + 1);
+    side = `<h3>③ 고칠 것 정하고 부탁 <small>12분</small></h3>
+      <div class="todo">내가 찾은 것 + 친구가 남긴 것이에요. <b>무엇을 고칠지는 내가 정해요.</b></div>
+      <div class="list">${items.length ? items.map(x => `<div class="it"><span class="t">${esc(x.t)} <span class="tag">${x.who}</span></span><span class="seg"><button data-fx="${x.id}" data-v="fix" class="${d.fixes[x.id]==='fix'?'on':''}">고친다</button><button data-fx="${x.id}" data-v="keep" class="${d.fixes[x.id]==='keep'?'on':''}">그대로</button></span></div>`).join('') : '<div class="note">이상한 점이 없었어요. 더 좋게 만들고 싶은 것을 부탁해 봐요.</div>'}</div>
+      ${kept.length ? `<div class="todo"><b>그대로 두는 이유</b></div><textarea id="keepWhy" rows="1" maxlength="120" placeholder="예: 내가 보기 편하라고 일부러 색을 나눴다">${esc(d.keepWhy)}</textarea>` : ''}
+      <div class="todo"><b>AI에게 부탁</b> <span class="note">고친다 고른 것이 들어가요. 고쳐 써도 돼요. (엔터 = 보내기)</span></div>
+      <div id="log" class="list">${mv.slice(d.src==='practice'?0:(d.v0||0)+1).map(v => `<div class="m u">${esc(v.q)}</div><div class="m a">${esc(v.note||'고쳤어요!')}</div>`).join('')}</div>
+      <textarea id="ask" rows="3" maxlength="400" placeholder="예: 빈칸이나 0보다 작은 수를 넣으면 '1 이상 숫자를 넣어 주세요'라고 알려 줘">${esc(d.draft != null && d.draft !== '' ? d.draft : (!changed && picked.length ? picked.map(x => x.t).join('\n') + '\n이 문제를 고쳐 줘' : ''))}</textarea>
+      <div class="msg" id="m2"></div>
+      <div class="foot"><button class="btn txt" id="prev">◀ 이전</button><button class="btn ${changed?'':'main'}" id="askBtn" ${busy?'disabled':''}>AI에게 부탁</button><button class="btn ${changed?'main':''}" id="next" ${!changed||busy?'disabled':''}>다음 ▶</button></div>
+      ${!changed?'<div class="why">👉 AI에게 한 번 고쳐 달라고 하면 다음</div>':''}`;
+    stage = busy ? `<div class="wait"><div>AI가 고치는 중…</div><b id="sec">0초</b></div>`
+      : `<div class="bar"><span class="seg"><button data-view="screen" class="${view==='screen'?'on':''}">🖥 화면</button><button data-view="cmp" class="${view==='cmp'?'on':''}">↔ 전후 비교</button></span></div>`
+        + (view === 'cmp' && changed ? `<div class="two"><div><span class="cap">고치기 전</span><iframe id="fr0" class="old" sandbox="allow-scripts" title="고치기 전"></iframe></div><div><span class="cap">고친 뒤 (지금)</span><iframe id="fr" sandbox="allow-scripts" title="고친 뒤"></iframe></div></div>` : `<iframe id="fr" sandbox="allow-scripts" title="지금 도구"></iframe>`);
+  } else {
+    const me3 = prom[PREVIEW?'0':me.n];
+    side = `<h3>④ 다시 올리기 · 약속 <small>5분</small></h3>
+      ${d.src==='practice' ? '<div class="note">연습 도구는 갤러리에 안 올라가요. 약속만 써요.</div>' : `<div class="todo">고친 도구를 갤러리에 <b>다시 올려요</b>. 무엇을 고쳤는지 한 줄.</div>
+      <textarea id="fixNote" rows="1" maxlength="100" placeholder="예: 빈칸·음수를 넣으면 안내가 나오게 고쳤어요">${esc(d.fixNote)}</textarea>`}
+      <div class="todo"><b>나의 약속 한 줄</b> — AI가 만든 것을 쓸 때 나는…</div>
+      <textarea id="pr" rows="2" maxlength="120" placeholder="예: AI가 만든 걸 쓸 때, 이상한 값을 먼저 넣어 보고 쓰겠다.">${esc(me3 ? me3.t : (d.pr||''))}</textarea>
+      <div class="msg" id="m3"></div>
+      <div class="foot"><button class="btn txt" id="prev">◀ 이전</button><button class="btn ok" id="doneBtn">${d.done?'고쳐서 다시 제출':'올리고 제출 ✓'}</button></div>`;
+    const L = Object.entries(prom).map(([n,p]) => ({ n, t:p.t, l:Object.keys(p.likes||{}).length, on: !!(p.likes||{})[PREVIEW?'0':me.n] })).sort((a,b) => b.l - a.l);
+    stage = `<div class="bar">📺 우리 반 약속 <span class="note">(번호 없이, 👍 한 사람 여러 개)</span></div><div style="flex:1;background:#fff;border-radius:12px;padding:16px;" class="prm">${
+      d.done ? (L.length ? L.map(x => `<div style="display:flex;gap:8px;align-items:center;"><button class="like ${x.on?'on':''}" data-lk="${x.n}">👍 ${x.l}</button><span>${esc(x.t)}</span></div>`).join('') : '아직 없어요') : '<span class="note">제출하면 반 친구들 약속이 보여요.</span>'}</div>`;
+  }
+  $('main').innerHTML = `<div class="goal">🎯 <b>오늘의 목표</b> AI가 만든 도구를 직접 시험해 문제를 찾고, 고칠 것과 그대로 둘 것을 정해 그 이유를 말할 수 있다.</div>${d.src?sb:''}<div class="bench"><div class="side">${side}</div><div class="stage">${stage}</div></div>`;
+  bind(); paintFrames();
+}
+function paintFrames(){
+  const fr = $('fr'), k = d.step;
+  if(fr){
+    let h = curHtml();
+    if(!d.src) h = vers.length ? vers[vers.length-1].html : practice;
+    else if(k === 1){ const n = d.targets[tIdx]; h = (gal[n] || {}).html || ''; }
+    fr.srcdoc = AISandbox.wrap(h, {});
+  }
+  if($('fr0')) $('fr0').srcdoc = AISandbox.wrap(firstHtml(), {});
+}
+function bind(){
+  const on = (id, f) => { const el = $(id); if(el) el.onclick = f; };
+  on('useMine', () => { d.src = 'mine'; d.v0 = vers.length - 1; save(); render(); });
+  on('usePr', () => { d.src = 'practice'; save(); render(); });
+  on('next', () => { d.step = Math.min(3, d.step + 1); save(); render(); scrollTo(0,0); });
+  on('prev', () => { d.step = Math.max(0, d.step - 1); save(); render(); });
+  on('reload', () => paintFrames());
+  document.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => {
+    const a = $('tin').value.trim(), o = $('tout').value.trim();
+    if(!a || !o) return $('m0').textContent = '넣은 것과 어떻게 됐는지 둘 다 써요.';
+    for(const [re, w] of PII) if(re.test(a+' '+o)) return $('m0').textContent = `${w}처럼 보이는 내용은 빼 주세요.`;
+    if(d.tests.length >= 12) return $('m0').textContent = '12개까지 기록할 수 있어요.';
+    d.tests.push({ in:a.slice(0,40), out:o.slice(0,60), ok: b.dataset.ok === '1', id: 't'+Date.now().toString(36) }); save(); render(); });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { d.tests.splice(+b.dataset.del, 1); save(); render(); });
+  document.querySelectorAll('[data-ti]').forEach(b => b.onclick = () => { tIdx = +b.dataset.ti; render(); });
+  on('fbSend', sendFb);
+  document.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { if($('keepWhy')) d.keepWhy = $('keepWhy').value; d.draft = ''; d.fixes[b.dataset.fx] = b.dataset.v; save(); render(); });
+  if($('keepWhy')) $('keepWhy').oninput = e => { d.keepWhy = e.target.value; save(); };
+  if($('ask')){ $('ask').oninput = e => { d.draft = e.target.value; }; enterSend($('ask'), askFix); }
+  on('askBtn', askFix);
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
+  on('doneBtn', submit);
+  document.querySelectorAll('[data-lk]').forEach(b => b.onclick = () => like(b.dataset.lk));
+}
+/* ② 친구 도구 고르기: 내 것 빼고, 의견을 덜 받은 것부터 2개(한 번 정하면 그대로) */
+function pickTargets(){
+  const mine = PREVIEW ? '0' : me.n;
+  d.targets = d.targets.filter(n => gal[n] && n !== mine);
+  if(d.targets.length >= 2) return;
+  const all = window.__fbAll || {}, cnt = n => Object.keys(all[n] || {}).length;
+  const cand = Object.keys(gal).filter(n => n !== mine && !d.targets.includes(n)).sort((a,b) => cnt(a) - cnt(b) || Math.random() - .5);
+  while(d.targets.length < 2 && cand.length) d.targets.push(cand.shift());
+  save();
+}
+async function sendFb(){
+  const bad = $('fbBad').value.trim(), good = $('fbGood').value.trim(), m = $('m1'), to = d.targets[tIdx];
+  if(bad.length < 5) return m.textContent = '"이럴 때 이상해요"를 조금 더 자세히 써요(5자 이상).';
+  if(!good) return m.textContent = '"이건 좋아요"도 한 줄 써요.';
+  for(const [re, w] of PII.concat(BAD)) if(re.test(bad+' '+good)) return m.textContent = `${w}처럼 보이는 내용은 보낼 수 없어요. 고쳐 써요.`;
+  const rec = { bad: bad.slice(0,120), good: good.slice(0,80), ts: Date.now() };
+  myOut[to] = rec;
+  if(!PREVIEW) await db.ref(`${base()}/fb2/${to}/${me.n}`).set(rec).catch(() => m.textContent = '저장이 안 됐어요. 다시 눌러 주세요.');
+  if(tIdx < d.targets.length - 1 && !myOut[d.targets[tIdx+1]]) tIdx++;
+  render();
+}
+/* ③ 고칠 거리: 내가 찾은 '이상해요' + 받은 의견(내 도구일 때만) */
+function issues(){
+  const L = d.tests.filter(t => !t.ok).map(t => ({ id: t.id || ('t' + t.in), t: `${t.in} → ${t.out}`, who:'내가 찾음' }));
+  if(d.src !== 'practice') Object.entries(fbIn).forEach(([n, f]) => { if(f && f.bad) L.push({ id: 'f' + n, t: f.bad, who:'친구' }); });
+  return L;
+}
+async function askFix(){
+  const q = ($('ask').value || '').trim(), m = $('m2');
+  if(!q || busy) return;
+  if(q.length < 8) return m.textContent = '무엇을 어떻게 고칠지 조금 더 자세히 써요.';
+  for(const [re, w] of PII) if(re.test(q)) return m.textContent = `${w}처럼 보이는 내용은 빼고 부탁해요.`;
+  const mv = myVers(); if(mv.length >= FIX_LIMIT + (d.src==='practice'?0:(d.v0||0)+1)) return m.textContent = '오늘 고치기는 여기까지예요.';
+  if(!PREVIEW && ctl.mode === 'off') return m.textContent = '선생님이 AI를 잠시 닫았어요.';
+  busy = true; d.draft = ''; view = 'cmp'; render(); const t0 = Date.now(); waitT = setInterval(() => { const s = $('sec'); if(s) s.textContent = Math.round((Date.now()-t0)/1000) + '초'; }, 500);
+  let j = {};
+  try{
+    const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'build', message: q, prev: curHtml() }) });
+    j = await r.json().catch(() => ({})); if(!r.ok || !j.html) throw new Error(j.error || 'x');
+  }catch(e){ clearInterval(waitT); busy = false; render(); return $('m2').textContent = 'AI 연결이 잠깐 안 돼요. 다시 부탁해 주세요.'; }
+  clearInterval(waitT); busy = false;
+  const v = { q: q.slice(0,400), html: j.html, note: j.note || '', ask: j.ask || '', ts: Date.now(), ms: Date.now() - t0, from: 't2' };
+  mv.push(v);
+  if(!PREVIEW){
+    if(d.src === 'practice'){ d.pv = pv; }
+    else db.ref(`${base()}/build/${me.n}/v/${vers.length - 1}`).set(v).catch(() => {});
+  }
+  save(); render();
+}
+async function submit(){
+  const pr = $('pr').value.trim(), fx = $('fixNote') ? $('fixNote').value.trim() : '', m = $('m3');
+  if(d.src !== 'practice' && fx.length < 5) return m.textContent = '무엇을 고쳤는지 한 줄 써요.';
+  if(pr.length < 10) return m.textContent = '약속을 한 줄(10자 이상) 써요.';
+  for(const [re, w] of PII.concat(BAD)) if(re.test(pr + ' ' + fx)) return m.textContent = `${w}처럼 보이는 내용은 빼 주세요.`;
+  d.fixNote = fx; d.pr = pr; d.done = true;
+  if(PREVIEW){ prom['0'] = Object.assign({ likes:{} }, prom['0'] || {}, { t: pr }); render(); return; }
+  try{
+    if(d.src !== 'practice'){
+      const old = (await db.ref(`${base()}/gal/${me.n}`).once('value')).val() || {};
+      const rec = Object.assign({}, old, { title: old.title || '내 도구', mine: old.mine || '', ai: old.ai || '', html: curHtml(), v: vers.length, ts: Date.now(), fix2: fx.slice(0,100) });
+      await db.ref(`${base()}/gal/${me.n}`).set(rec);
+    }
+    const p0 = (await db.ref(`${base()}/promise3/${me.n}`).once('value')).val() || {};
+    await db.ref(`${base()}/promise3/${me.n}`).set({ t: pr.slice(0,120), ts: Date.now(), likes: p0.likes || {} });
+    await db.ref(`${base()}/t2/${me.n}`).set(Object.assign(d, { ts: Date.now() }));
+  }catch(e){ return m.textContent = '저장이 안 됐어요. 다시 눌러 주세요.'; }
+  render();
+}
+async function like(n){
+  const voter = PREVIEW ? '0' : me.n;
+  if(PREVIEW){ const L = prom[n].likes = prom[n].likes || {}; L[voter] ? delete L[voter] : (L[voter] = 1); render(); return; }
+  const r = db.ref(`${base()}/promise3/${n}/likes/${voter}`); if(prom[n] && prom[n].likes && prom[n].likes[voter]) await r.remove(); else await r.set(1);
+}
+
+$('outBtn').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
+(function init(){
+  if(PREVIEW){ $('pvBar').style.display = ''; me = { c:'0', n:'0' }; start(); return; }
+  try{ me = JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){ me = null; }
+  if(me && me.c && me.n) start(); else loginView();
+})();
+</script>
+<script src="ui-motion.js"></script>
+</body>
+</html>
