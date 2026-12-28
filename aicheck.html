@@ -91,6 +91,15 @@ const PREVIEW = qs.get('preview') === '1';
 const KEY = 'ggb_aiclass_v1';
 const CHAT_LIMIT = 16;
 const $ = id => document.getElementById(id);
+/* ⏎ 2026-12-28 선생님 요청: 엔터 = 보내기, Shift+엔터 = 줄바꿈. 한글 조합 중 엔터는 조합이 끝난 뒤 한 번만 보냄(0.5초 안 두 번 막기), 디벗(안드로이드) 자판은 줄바꿈 입력을 보내기로 바꿈 */
+function enterSend(ta, fn){ if(!ta || ta.dataset.es) return; ta.dataset.es = '1'; let pend = false, last = 0, shift = false;
+  const go = () => { pend = false; const n = Date.now(); if(n - last < 500) return; last = n; fn(); };
+  ta.addEventListener('keydown', e => { shift = e.shiftKey; if(e.key !== 'Enter' && e.keyCode !== 13) return; if(e.shiftKey) return;
+    if(e.isComposing || e.keyCode === 229){ pend = true; return; } e.preventDefault(); go(); });
+  ta.addEventListener('keyup', e => { shift = e.shiftKey; });
+  ta.addEventListener('compositionend', () => { if(pend) setTimeout(go, 0); });
+  ta.addEventListener('beforeinput', e => { if(e.inputType === 'insertLineBreak' && !shift){ e.preventDefault(); setTimeout(go, 0); } });
+}
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PII = [
   [/0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/, '전화번호'], [/[\w.+-]+@[\w-]+\.[\w.]+/, '이메일'],
@@ -227,6 +236,9 @@ function bind(){
   on('s1', () => ask('c1', $('m1').value, []));
   on('s2', () => ask('c2', $('m2').value, []));
   on('s3', () => askQ($('m3').value));
+  enterSend($('m1'), () => ask('c1', $('m1').value, []));
+  enterSend($('m2'), () => { if(!$('s2').disabled) ask('c2', $('m2').value, []); });
+  enterSend($('m3'), () => askQ($('m3').value));
   on('submit', submit);
 }
 function used(){ return d.c1.filter(m=>m.r==='u').length + d.c2.filter(m=>m.r==='u').length + d.qs.length; }
