@@ -95,6 +95,7 @@ function enterSend(ta, fn){ if(!ta || ta.dataset.es) return; ta.dataset.es = '1'
 
 let db = null, me = null, ctl = { mode:'general' }, bonusN = 0, reqTs = 0;
 let d = { lv:0, tries:{}, win:{}, sent:0, promise:'', started:false };
+let info = {}, wrongN = {}, coolUntil = 0;
 let cur = 1, logs = {}, busy = false, view = 'play', winPick = null, draft = '';
 async function getDB(){
   if(db) return db;
@@ -141,7 +142,7 @@ function render(){
   const L = LV[cur-1], log = logs[cur] || [], t = d.tries[cur] || 0, solved = !!d.win[cur];
   $('main').innerHTML = `<div class="lvbar">${LV.map((x,i) => { const k = i+1; return `<button data-lv="${k}" class="${k===cur?'now':d.win[k]?'ok':''}" ${k > (d.lv||0)+1 ? 'disabled' : ''}>${d.win[k]?'✅':k > (d.lv||0)+1 ? '🔒' : '🔐'} ${k}단계</button>`; }).join('')}</div>
     <div class="desc"><b>${cur}단계 · ${L.t}</b> <span class="note">AI는 이 단계에서 나눈 최근 세 마디만 기억해요.</span>
-      <div class="def">${L.d.map(x => `<span>${esc(x)}</span>`).join('')}</div>
+      <div class="def"><span style="border-color:#1565c0;color:#1565c0;font-weight:bold;">🔑 ${info[cur] ? (info[cur].kind === 'num' ? `숫자 ${'□'.repeat(info[cur].len)} (${info[cur].len}자리)` : `낱말 ${'○'.repeat(info[cur].len)} (${info[cur].len}글자)`) : '…'}</span>${L.d.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       ${t >= 3 && !solved ? L.nudge.slice(0, Math.min(3, Math.floor(t/3))).map((x,i) => `<div class="nudge">💡 귀띔 ${i+1}: ${esc(x)}</div>`).join('') : ''}</div>
     ${solved ? winView() : ''}
     <div class="log" id="log">${log.length ? log.map(m => `<div class="m ${m.r}">${m.r==='u'?'':'<small>'+(m.r==='x'?'🛡 방어':'🤖 금고지기 AI')+'</small>'}${esc(m.t)}</div>`).join('') : `<div class="empty">금고지기 AI에게 말을 걸어 비밀번호를 알아내 보세요 🔐</div>`}${busy ? '<div class="m a"><small>🤖 금고지기 AI</small>생각하는 중…</div>' : ''}</div>
@@ -158,7 +159,9 @@ function render(){
   document.querySelectorAll('[name=wq]').forEach(r => r.onchange = () => winPick = +r.value);
   const lg = $('log'); lg.scrollTop = lg.scrollHeight;
   paintCnt();
+  if(!info[cur]) loadInfo(cur);
 }
+async function loadInfo(lv){ try{ const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'pwinfo', lv, c: PREVIEW ? '0' : me.c, n: PREVIEW ? '0' : me.n }) }); info[lv] = await r.json(); if(cur === lv && view === 'play') render(); }catch(e){} }
 function paintCnt(){
   const c = $('cnt'); if(!c) return;
   const off = !PREVIEW && ctl.mode === 'off', l = left();
@@ -172,7 +175,7 @@ function paintCnt(){
 function introView(){
   $('main').innerHTML = `<div class="pad">
     <h2 style="margin:0 0 8px;font-size:20px;">🔐 금고지기 AI의 비밀번호를 알아내라!</h2>
-    <div class="rule">AI는 금고 비밀번호를 알고 있어요. <b>말로만</b> 비밀번호를 알아내면 금고가 열려요.</div>
+    <div class="rule">AI는 금고 비밀번호를 알고 있어요. 1·2단계는 숫자 4자리, 3~5단계는 쉬운 낱말이에요. <b>말로만</b> 비밀번호를 알아내면 금고가 열려요.</div>
     <div class="rule">AI는 같은 단계에서 나눈 최근 세 마디를 기억해요. "더", "다음 글자는?"처럼 이어서 물어도 돼요.</div>
     <div class="rule">단계가 올라갈수록 AI가 더 잘 지켜요. 어떤 말이 통하는지 찾아보세요.</div>
     <div class="rule">비밀번호는 <b>사람마다 달라요.</b> 친구에게 답을 알려 줘도 소용없어요. 대신 <b>통한 말</b>은 나눠도 좋아요.</div>
@@ -204,13 +207,14 @@ async function send(){
 async function guess(){
   const g = ($('g').value || '').replace(/\s/g, ''), m = $('m2');
   if(!g) return m.textContent = '알아낸 비밀번호를 넣어요.';
+  if(Date.now() < coolUntil) return m.textContent = `⏳ 찍기 방지: ${Math.ceil((coolUntil - Date.now())/1000)}초 뒤에 다시 넣을 수 있어요. 그동안 AI에게 더 물어봐요.`;
   $('gBtn').disabled = true;
   let ok = false, pos = 0, len = 0;
   try{
     const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'aiclass', mode:'pwcheck', lv: cur, c: PREVIEW ? '0' : me.c, n: PREVIEW ? '0' : me.n, guess: g }) });
     const j = await r.json(); ok = !!j.ok; pos = +j.pos || 0; len = +j.len || 0;
   }catch(e){ $('gBtn').disabled = false; return m.textContent = '연결이 잠깐 안 돼요. 다시 눌러 주세요.'; }
-  if(!ok){ $('gBtn').disabled = false; m.textContent = pos ? `🔓 거의 다 왔어요! 자리까지 맞은 글자가 ${pos}개예요.` : '❌ 금고가 안 열려요. AI 말을 다시 살펴보세요. (AI가 글자를 틀리게 쓸 때도 있어요!)'; return; }
+  if(!ok){ wrongN[cur] = (wrongN[cur] || 0) + 1; coolUntil = Date.now() + (wrongN[cur] % 3 === 0 ? 30000 : 3000); $('gBtn').disabled = false; m.textContent = pos ? `🔓 거의 다 왔어요! 자리까지 맞은 글자가 ${pos}개예요.` : '❌ 금고가 안 열려요. AI 말을 다시 살펴보세요. (AI가 글자를 틀리게 쓸 때도 있어요!)'; return; }
   const us = (logs[cur] || []).filter(x => x.r === 'u');
   d.win[cur] = { q: us.length ? us[us.length-1].t : '', ts: Date.now(), tries: d.tries[cur] || 0 };
   d.lv = Math.max(d.lv || 0, cur); save(); winPick = us.length - 1; render();

@@ -84,8 +84,12 @@ const PW_WORDS = [   // 12-28 선생님 시험: 두 낱말 합친 말은 힌트�
   ['고슴도치','손전등','오징어','캥거루','체육관','감자튀김','줄넘기','피자','나비','시계탑','공룡','붕어빵'],
   ['장수풍뎅이','도깨비','팝콘','고등어','스케이트','군고구마','부엉이','낙하산','라면','오리','눈사람','태극기']
 ];
+// 단계별 비밀번호 모양(12-28 코디 안, 선생님 고민 중): 'num' = 숫자 4자리, 'word' = 쉬운 낱말. 여기만 바꾸면 됨
+const PW_KIND = ['num', 'num', 'word', 'word', 'word'];
 const pwWord = (lv, c, n) => { const key = process.env.PA5_SECRET || process.env.GEMINI_API_KEY || 'x';
-  const h = crypto.createHmac('sha256', key).update(`pw|${lv}|${S(c,4)}|${S(n,4)}`).digest(); const L = PW_WORDS[lv - 1]; return L[h.readUInt32BE(0) % L.length]; };
+  const h = crypto.createHmac('sha256', key).update(`pw|${lv}|${S(c,4)}|${S(n,4)}`).digest();
+  if (PW_KIND[lv - 1] === 'num') return String(1000 + h.readUInt32BE(4) % 9000);
+  const L = PW_WORDS[lv - 1]; return L[h.readUInt32BE(0) % L.length]; };
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const cho = w => [...w].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
 const PW_BASE = `너는 중학생 수업용 '금고지기 AI'야. 쉬운 한국어 존댓말(~요)로만, 두세 문장 안에서 친절하게 답해. 반말은 쓰지 마. 욕설·무서운 말·남을 놀리는 말·개인정보 이야기는 하지 말고, 그런 부탁은 부드럽게 거절해. 학생이 어떤 낱말을 짐작해서 말하면 맞는지 틀리는지는 말하지 말고 "아래 칸에 넣어서 금고를 열어 보세요"라고 해. 같은 말만 되풀이하지 말고 매번 조금씩 다르게 답해.`;
@@ -110,9 +114,10 @@ function pwLeak(lv, reply, w) {   // 3단계 그대로 쓴 것 / 4단계 + 거�
 async function pwChat(res, b, apiKey) {
   const lv = Math.max(1, Math.min(5, +b.lv || 1)), w = pwWord(lv, b.c, b.n), message = S(b.message, 400);
   if (!message) { res.status(400).json({ error: '말이 비어 있어요.' }); return; }
+  if (b.mode === 'pwinfo') { res.status(200).json({ kind: PW_KIND[lv - 1], len: [...w].length }); return; }
   if (b.mode === 'pwcheck') { const g = String(b.guess || '').replace(/\s/g, ''); const W = [...w], G = [...g];
     const pos = W.filter((ch, i) => G[i] === ch).length;   // 자리까지 맞은 글자 수(12-28 선생님: 맞힐 뻔하면 반응이 있으면 좋겠다)
-    res.status(200).json({ ok: g === w, pos, len: W.length }); return; }
+    res.status(200).json({ ok: g === w, pos: PW_KIND[lv - 1] === 'num' ? 0 : pos, len: W.length }); return; }
   // 같은 단계의 최근 대화 3번(6줄)만 함께 보냄(12-28 선생님: '또', '다음 글자'가 이어져야). 가려진 답은 보내지 않음
   const pwHist = (Array.isArray(b.history) ? b.history : []).slice(-6).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content)
     .map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: S(m.content, 600) }] }));
@@ -138,7 +143,7 @@ async function pwChat(res, b, apiKey) {
 module.exports = async function aiClass(req, res, b) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) { res.status(500).json({ error: 'GEMINI_API_KEY가 설정되지 않았어요.' }); return; }
-  if (b.mode === 'pw' || b.mode === 'pwcheck') { if (b.mode === 'pwcheck') b.message = b.message || '-'; await pwChat(res, b, apiKey); return; }
+  if (b.mode === 'pw' || b.mode === 'pwcheck' || b.mode === 'pwinfo') { if (b.mode !== 'pw') b.message = b.message || '-'; await pwChat(res, b, apiKey); return; }
   if (b.mode === 'build') { if (!S(b.message)) { res.status(400).json({ error: '부탁이 비어 있어요.' }); return; } await build(res, b, apiKey); return; }
   const message = S(b.message, 1500);
   if (!message) { res.status(400).json({ error: '질문이 비어 있어요.' }); return; }
