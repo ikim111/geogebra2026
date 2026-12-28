@@ -287,7 +287,7 @@ async function send(q){
   if(j.err || !j.html){ paintLog(); paintStage(); paintSend(); sysSay(j.err ? 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.' : (j.note || '이번엔 못 만들었어요. 조금 다르게 부탁해 볼까요?')); $('msg').value = draftMsg = q; return; }
   const v = { q: q.slice(0, 600), html: j.html, note: j.note || '', ask: j.ask || '', ts: Date.now(), ms: j.ms || (Date.now()-t0), tok: j.usage ? (j.usage.totalTokenCount || 0) : 0 };
   vers.push(v); cur = vers.length - 1; liveSum();
-  if(!PREVIEW) db.ref(`${base()}/build/${me.n}/v/${vers.length - 1}`).set(v).catch(() => {});
+  if(!PREVIEW) db.ref(`${base()}/build/${me.n}/v/${vers.length - 1}`).set(v).catch(() => setTimeout(() => sysSay('⚠ 방금 만든 판이 저장되지 않았어요. 인터넷을 확인하고 선생님께 알려 주세요.'), 2500));
   paintLog(); paintSend(); typeCode(v.html);
 }
 // 받은 코드가 써지는 모습(진짜 받은 코드, 약 2초) → 화면으로
