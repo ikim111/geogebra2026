@@ -349,13 +349,17 @@ function paintPub(){
 // 📊 2026-12-28 선생님 '교사화면 통일성 — 외심·내심·확률 화면처럼': 외심(t4)과 같은 틀(머리·운영 카드·숫자 카드·①요약뷰 표+학생 선택·②교사용 뷰·③학생용) + tdash.js
 // 1부(?part=1) = live/{번호} 요약(학생이 한 판 만들 때마다 저장, HTML 없음) · 번호를 누를 때만 build/{번호}/v를 읽음 / 2부(?part=2) = pw/{번호}
 // 🙋 기회 더 주기 = t22 'AI 피드백 기회 요청'과 같은 #aiReqBox 모양: 학생 요청 live/{번호}/req → [+3번 주기] → bonus/{번호}={n,ts}(1·2부 공통)
-let lvRaw = {}, oldSum = {};
+let lvRaw = {}, oldSum = {}, NM = {};
+// 👤 학생 이름(2026-12-28 선생님 '교사화면에 학생이름'): 자리 배치 명단 rooms/{반}__seat20/roster를 교사 화면에서만 읽어 번호 옆에 붙임. 학생 화면·TV·AI·AI 수업 기록에는 이름을 넣지 않음
+const nm = n => NM[n] ? ' ' + esc(NM[n]) : '';
+function loadNames(){ const c0 = cls; NM = {}; db.ref(`rooms/${cls}__seat20/roster`).once('value').then(s => { if(c0 !== cls) return; const r = s.val(); (Array.isArray(r) ? r : Object.values(r||{})).forEach(x => { if(x && x.no && x.name) NM[String(+x.no)] = String(x.name); }); paintTable(); paintDetail(); }).catch(() => {}); }
 function mergeLive(){ lv = {}; new Set([...Object.keys(lvRaw), ...Object.keys(oldSum)]).forEach(n => { const a = lvRaw[n] || {}, o = oldSum[n] || {};
   const x = Object.assign({}, a); if((+o.v||0) > (+a.v||0)){ x.v = o.v; x.q = o.q; x.ts = Math.max(+a.ts||0, o.ts||0); } if(!x.gal && o.gal) x.gal = 1; if(!x.ts) x.ts = o.gts || 0; if(!x.seen && (o.v || o.gal)) x.seen = x.ts; lv[n] = x; }); paintTable(); }
 let pwRef = null, pw = {}, lvRef = null, bnRef = null, bn = {}, lv = {}, pickN = null, lvVers = [], lvCur = -1, lvTimer = null;
 const ago = t => { if(!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.floor(m/60) + '시간 전'; };
 function listenPw(){ if(pwRef) pwRef.off(); pwRef = db.ref(`rooms/${cls}__aiclass/pw`); pwRef.on('value', s => { pw = obj(s.val()); paintTable(); }); }
 function listenLive(){
+  loadNames();
   if(lvRef) lvRef.off(); pickN = null; lvVers = []; paintDetail();
   lvRef = db.ref(`rooms/${cls}__aiclass/live`); lvRef.on('value', s => { lvRaw = obj(s.val()); mergeLive(); });
   // 📜 2026-12-28 선생님 '예전 기록도 지금에 맞춰': live 요약이 생기기 전(5반 첫 1부 등) 기록은 build/{번호}/v·gal/{번호}에서 읽기만 해서 표를 채움(기록은 안 고침)
@@ -382,7 +386,7 @@ function paintTable(){
     $('legend').innerHTML = '<span><i style="background:#e0e0e0;"></i>아직 못 엶</span><span><i style="background:#ffb300;"></i>도전 중</span><span><i style="background:var(--green);"></i>금고 엶</span>';
     $('gridHead').innerHTML = '<th>번호</th><th>진행률</th>' + [1,2,3,4,5].map(k => `<th>${k}</th>`).join('') + '<th>말한 횟수</th><th>약속</th><th>마지막 활동</th>';
     $('gridBody').innerHTML = nums.length ? nums.map(n => { const r = pw[n], L = Math.min(5, +r.lv || 0), pct = Math.round(L / 5 * 100);
-      return `<tr class="${pickN===n?'selected':''}" data-n="${n}"><td class="name">${n}번${reqOn(n)?' 🙋':''}</td><td><span class="pbar-wrap"><span class="pbar-fill" style="width:${pct}%;display:block;"></span></span> ${pct}%</td>`
+      return `<tr class="${pickN===n?'selected':''}" data-n="${n}"><td class="name">${n}번${nm(n)}${reqOn(n)?' 🙋':''}</td><td><span class="pbar-wrap"><span class="pbar-fill" style="width:${pct}%;display:block;"></span></span> ${pct}%</td>`
         + [1,2,3,4,5].map(k => `<td><span class="cell ${r.win && r.win[k] ? 'done' : k === L + 1 ? 'progress current' : 'pending'}"></span></td>`).join('')
         + `<td>${r.sent || 0}</td><td>${r.promise ? '<span class="submit-check">✓</span>' : ''}</td><td>${ago(r.ts)}</td></tr>`; }).join('')
       : '<tr><td class="empty" colspan="10">아직 시작한 학생이 없어요.</td></tr>';
@@ -395,7 +399,7 @@ function paintTable(){
     $('gridHead').innerHTML = '<th>번호</th><th>만든 판</th><th>마지막 부탁</th><th>마지막 활동</th><th>갤러리</th>';
     const now = Date.now();
     $('gridBody').innerHTML = nums.length ? nums.map(n => { const r = lv[n], v = +r.v || 0, idle = v && now - (r.ts||0) > 8*60000;
-      return `<tr class="${pickN===n?'selected':''}" data-n="${n}"><td class="name">${n}번${reqOn(n)?' 🙋':''}</td><td>${v ? v + '판' : '<span style="color:#999;">들어옴</span>'}</td><td class="q">${esc(String(r.q||'').slice(0,40))}</td>`
+      return `<tr class="${pickN===n?'selected':''}" data-n="${n}"><td class="name">${n}번${nm(n)}${reqOn(n)?' 🙋':''}</td><td>${v ? v + '판' : '<span style="color:#999;">들어옴</span>'}</td><td class="q">${esc(String(r.q||'').slice(0,40))}</td>`
         + `<td>${v ? `<span class="dot ${idle?'':'on'}" style="${idle?'background:#ffb300;':''}"></span>${ago(r.ts)}` : ''}</td><td>${r.gal ? '<span class="cell done"></span>' : ''}</td></tr>`; }).join('')
       : '<tr><td class="empty" colspan="5">아직 접속한 학생이 없어요.</td></tr>';
   }
@@ -403,12 +407,12 @@ function paintTable(){
   // 🙋 기회 요청 상자(t22와 같은 모양)
   const reqs = Object.keys(lv).filter(reqOn).sort((a,b)=>+a-+b);
   $('aiReqBox').innerHTML = `<b style="color:#5e35b1;">🙋 AI 기회를 더 요청한 학생 ${reqs.length}명</b>${reqs.length ? '' : '<span style="color:#888;font-size:13.5px;margin-left:8px;">아직 없어요. 횟수를 다 쓴 학생이 요청하면 여기에 떠요.</span>'}
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">${reqs.map(n => `<span style="display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #d1c4e9;border-radius:8px;padding:4px 8px;font-size:14px;">${n}번 <button data-give="${n}" style="border:none;background:#5e35b1;color:#fff;border-radius:6px;padding:3px 9px;font-size:13px;cursor:pointer;font-family:inherit;">+3번 주기</button></span>`).join('')}</div>`;
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">${reqs.map(n => `<span style="display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #d1c4e9;border-radius:8px;padding:4px 8px;font-size:14px;">${n}번${nm(n)} <button data-give="${n}" style="border:none;background:#5e35b1;color:#fff;border-radius:6px;padding:3px 9px;font-size:13px;cursor:pointer;font-family:inherit;">+3번 주기</button></span>`).join('')}</div>`;
   document.querySelectorAll('[data-give]').forEach(b => b.onclick = () => giveMore(b.dataset.give));
 }
 async function openOne(n){
   pickN = n; paintTable(); lvVers = [];
-  if(PART === '1'){ $('detail').innerHTML = `<h3>${n}번</h3><div class="empty">불러오는 중…</div>`;
+  if(PART === '1'){ $('detail').innerHTML = `<h3>${n}번${nm(n)}</h3><div class="empty">불러오는 중…</div>`;
     const v = (await db.ref(`rooms/${cls}__aiclass/build/${n}/v`).once('value')).val();
     lvVers = (Array.isArray(v) ? v : Object.keys(v||{}).sort((a,b)=>+a-+b).map(k => v[k])).filter(Boolean); lvCur = lvVers.length - 1; }
   paintDetail();
@@ -417,10 +421,10 @@ function paintDetail(){
   const n = pickN; if(!n){ $('detail').innerHTML = '<h3>학생 선택</h3><div class="empty">표에서 학생 번호를 클릭하면<br>상세 내용이 여기 나와요.</div>'; return; }
   const give = `<div class="row" style="margin:6px 0 10px;"><button class="pause" id="dGive" style="background:#fff;color:#5e35b1;border-color:#b39ddb;">+3번 주기</button><span style="font-size:12.5px;color:#888;">더 준 기회 ${(bn[n] && bn[n].n) || 0}번</span></div>`;
   if(PART === '2'){ const r = pw[n] || {};
-    $('detail').innerHTML = `<h3>${n}번 · ${Math.min(5, +r.lv||0)}단계까지 엶</h3>${give}` + [1,2,3,4,5].map(k => `<div class="drow"><span>${k}단계</span><span class="st ${r.win && r.win[k] ? 'ok' : 'no'}">${r.win && r.win[k] ? '✓ ' + esc(String(r.win[k].q||'').slice(0,30)) : '—'}</span></div>`).join('') + (r.promise ? `<div style="margin-top:10px;font-size:13px;">🤝 앞으로 AI를 쓸 때 나는 ${esc(r.promise)}</div>` : '');
-  } else if(!lvVers.length){ $('detail').innerHTML = `<h3>${n}번</h3>${give}<div class="empty">아직 만든 도구가 없어요.</div>`;
+    $('detail').innerHTML = `<h3>${n}번${nm(n)} · ${Math.min(5, +r.lv||0)}단계까지 엶</h3>${give}` + [1,2,3,4,5].map(k => `<div class="drow"><span>${k}단계</span><span class="st ${r.win && r.win[k] ? 'ok' : 'no'}">${r.win && r.win[k] ? '✓ ' + esc(String(r.win[k].q||'').slice(0,30)) : '—'}</span></div>`).join('') + (r.promise ? `<div style="margin-top:10px;font-size:13px;">🤝 앞으로 AI를 쓸 때 나는 ${esc(r.promise)}</div>` : '');
+  } else if(!lvVers.length){ $('detail').innerHTML = `<h3>${n}번${nm(n)}</h3>${give}<div class="empty">아직 만든 도구가 없어요.</div>`;
   } else { const x = lvVers[lvCur];
-    $('detail').innerHTML = `<h3>${n}번 · ${lvCur+1}판 / ${lvVers.length}판</h3>${give}
+    $('detail').innerHTML = `<h3>${n}번${nm(n)} · ${lvCur+1}판 / ${lvVers.length}판</h3>${give}
       <iframe id="lvFr" sandbox="allow-scripts" title="학생 도구" style="width:100%;height:300px;border:1px solid #ddd;border-radius:8px;background:#fff;"></iframe>
       <div style="font-size:12.5px;color:#888;margin:8px 0 4px;">부탁한 차례 (누르면 그 판을 봐요)</div>
       ${lvVers.map((y,i) => `<div class="drow" data-lvv="${i}" style="${i===lvCur?'background:#e3f2fd;':''}"><span style="white-space:normal;text-align:left;">${i+1}. ${esc(String(y.q||'').slice(0,60))}</span><span class="st" style="color:#888;font-weight:normal;">${y.ts ? new Date(y.ts).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) : ''}</span></div>`).join('')}`;
