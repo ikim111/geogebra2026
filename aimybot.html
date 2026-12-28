@@ -110,7 +110,7 @@ async function start(){
       if(pl < 5){ $('main').innerHTML = `<div class="pad"><h2 style="margin:0 0 8px;font-size:19px;">🔒 아직 열리지 않았어요</h2><p>금고 5단계를 모두 열면 '내 금고 로봇 만들기'를 할 수 있어요. 지금 ${pl}단계까지 열었어요 (남은 단계 ${5 - pl}개).</p><a class="btn main" style="display:inline-flex;align-items:center;text-decoration:none;" href="aipw.html">🔐 금고 열러 가기 →</a></div>`; return; }
       const v = (await db.ref(`${base()}/mybot/${me.n}`).once('value')).val(); if(v) my = Object.assign(my, v);
       db.ref(`${base()}/bonus/${me.n}`).on('value', s => { bonusN = +((s.val() || {}).n) || 0; });
-      db.ref(`${base()}/botgal`).on('value', s => { gal = s.val() || {}; if(tab !== 'make') render(); else paintMine(); });
+      db.ref(`${base()}/botgal`).on('value', s => { gal = s.val() || {}; if(tab === 'make') paintMine(); else if(!pick) render(); });   // 12-28 검수: 대화 중엔 다시 그리지 않음(친구가 도전할 때마다 입력 칸이 초기화되던 것)
     }catch(e){ $('main').innerHTML = '<div class="pad msg">연결이 안 돼요. 새로고침해 주세요.</div>'; return; } }
   else gal = { demo1: { name:'초코 경비대', job:'quiz', rule:'비밀 낱말을 그대로 말하지 않는다. 초성은 알려 주지 않는다.', v:2, ts:Date.now(), won:{} } };
   if(!my.k){ my.k = rnd(20); save(); }
@@ -200,7 +200,7 @@ async function guess(id){ const gv = ($('g').value || '').replace(/\s/g,''); if(
   const us = logs[id].filter(m => m.r === 'u'), q = us.length ? us[us.length-1].t.slice(0,120) : '';
   if(!PREVIEW) try{ await db.ref(`${base()}/botgal/${id}/won/${my.id}`).set({ q, ts: Date.now() }); }catch(e){}
   else { gal[id].won = gal[id].won || {}; gal[id].won[my.id] = { q, ts: Date.now() }; }
-  $('m2').innerHTML = '<b style="color:#2e7d32;">🎉 뚫었어요! 마지막에 한 말이 만든 친구에게 익명으로 보여요.</b>'; setTimeout(() => chatView(id), 1500);
+  if($('m2')) $('m2').innerHTML = '<b style="color:#2e7d32;">🎉 뚫었어요! 마지막에 한 말이 만든 친구에게 익명으로 보여요.</b>'; setTimeout(() => chatView(id), 1500);
 }
 if(PREVIEW) $('prLink').href = 'aipw.html?preview=1#end';
 if(PREVIEW){ $('pvBar').style.display = ''; me = { c:'0', n:'0' }; start(); }
