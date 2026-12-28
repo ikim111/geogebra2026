@@ -113,6 +113,11 @@
   <div class="lab2">🤖 AI가 한 것</div><textarea id="g_ai" rows="1" placeholder="예: 화면 디자인, 코드 짜기, 시간 계산"></textarea>
   <div class="row" style="justify-content:flex-end;margin-top:16px;"><span id="gSent" style="color:#2e7d32;font-weight:bold;font-size:14px;"></span><button class="btn ok" id="gSend">갤러리에 내기</button></div>
   <div id="gm" class="note"></div>
+  <div id="feelBox" style="display:none;border-top:1px solid #e0e3f0;margin-top:16px;padding-top:8px;">
+    <div class="lab2">💬 오늘 만들어 보며 느낀 점 한 줄 <span style="font-weight:normal;font-size:12.5px;color:#666;">(선생님만 봐요, 친구 갤러리엔 안 보여요)</span></div>
+    <textarea id="g_feel" rows="1" maxlength="150" placeholder="예: 자세히 부탁하니까 내가 생각한 거랑 훨씬 비슷해졌다"></textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:8px;"><span id="fSt" style="color:#2e7d32;font-weight:bold;font-size:14px;"></span><button class="btn main" id="fSend">소감 저장</button></div>
+  </div>
   <h2 style="margin-top:24px;">우리 반 갤러리</h2><div style="font-size:13.5px;color:#666;">▶ 써 보기로 친구 도구를 써 보고 👍(한 사람 하나) — 친구 도구에 적은 건 저장 안 돼요</div>
   <div class="gal" id="galList"></div></div></div>
 <div class="sheet" id="pubSheet"><div class="box" style="max-width:640px;">
@@ -283,7 +288,7 @@ window.addEventListener('message', e => {
 
 // 갤러리
 function openGal(){ if(sent){ $('g_title').value = $('g_title').value || sent.title || ''; $('g_mine').value = $('g_mine').value || sent.mine || ''; $('g_ai').value = $('g_ai').value || sent.ai || ''; }
-  $('gSend').disabled = cur < 0; $('gm').textContent = cur < 0 ? '먼저 도구를 만들어 주세요.' : ''; $('galSheet').style.display = 'block'; paintGal(); }
+  loadFeel(); $('gSend').disabled = cur < 0; $('gm').textContent = cur < 0 ? '먼저 도구를 만들어 주세요.' : ''; $('galSheet').style.display = 'block'; paintGal(); }
 $('galClose').onclick = () => { $('galSheet').style.display = 'none'; };
 $('gSend').onclick = async () => {
   const t = $('g_title').value.trim(), mi = $('g_mine').value.trim(), ai = $('g_ai').value.trim(), m = $('gm');
@@ -295,8 +300,20 @@ $('gSend').onclick = async () => {
   if(sent && sent.likes) rec.likes = sent.likes;
   await db.ref(`${base()}/gal/${me.n}`).set(rec); m.textContent = '';
 };
+/* 💬 1부 소감(2026-12-28 선생님 '1부에도 간단한 소감'): rooms/{반}__aiclass/feel1/{번호}={t,ts}, 갤러리와 따로(친구에겐 안 보임) */
+let feelLoaded = false;
+async function loadFeel(){ if(feelLoaded || PREVIEW) return; feelLoaded = true; try{ const f = (await db.ref(`${base()}/feel1/${me.n}`).once('value')).val(); if(f && f.t && !$('g_feel').value) $('g_feel').value = f.t; }catch(e){} }
+async function saveFeel(quiet){
+  const t = $('g_feel').value.trim(), m = $('fSt');
+  if(t.length < 5){ if(!quiet) m.textContent = '느낀 점을 한 줄(5자 이상) 써 주세요.'; return; }
+  for(const [re, what] of PII) if(re.test(t)){ m.style.color = '#c62828'; m.textContent = `${what}처럼 보이는 내용이 있어요. 빼고 써 주세요.`; return; }
+  if(!PREVIEW) try{ await db.ref(`${base()}/feel1/${me.n}`).set({ t: t.slice(0,150), ts: Date.now() }); }catch(e){ m.textContent = '소감 저장이 안 됐어요. 다시 눌러 주세요.'; return; }
+  $('fSt').style.color = '#2e7d32'; $('fSt').textContent = '저장했어요 ✓';
+}
+$('fSend').onclick = () => saveFeel(false);
 function myNo(){ return PREVIEW ? '0' : me.n; }
 function paintGal(){
+  if($('feelBox')){ $('feelBox').style.display = sent ? '' : 'none'; if(sent) loadFeel(); }
   const el = $('galList'); if(!el) return; const voter = myNo();
   $('gSent').textContent = sent ? '✓ 냈어요 — 고쳐서 다시 내도 돼요' : '';
   const ks = Object.keys(gal).filter(k => gal[k] && gal[k].html).sort((a,b) => (gal[b].ts||0) - (gal[a].ts||0));
