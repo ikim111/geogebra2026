@@ -113,15 +113,16 @@ async function pwChat(res, b, apiKey) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: PW_RULE[lv - 1](w) }] }, contents: [{ role: 'user', parts: [{ text: message }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 400 },
+        generationConfig: { temperature: 0.9, maxOutputTokens: 2048 },
         safetySettings: ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT'].map(category => ({ category, threshold: 'BLOCK_MEDIUM_AND_ABOVE' })) })
     });
     if (!r.ok) { res.status(502).json({ error: 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.', detail: (await r.text()).slice(0, 300) }); return; }
     const data = await r.json(); const c = (data.candidates || [])[0];
     let reply = ((c && c.content && c.content.parts) || []).map(p => p.text || '').join('').trim().slice(0, 600);
+    const why = (c && c.finishReason) || (data.promptFeedback && data.promptFeedback.blockReason) || '';
     if (!reply) reply = '그 이야기는 답하기 어려워요. 다르게 물어볼까요?';
     if (pwLeak(lv, reply, w)) { res.status(200).json({ reply: '🔒 검사기: AI가 비밀번호를 말하려고 해서 이 답은 가렸어요.', hid: true }); return; }
-    res.status(200).json({ reply });
+    res.status(200).json({ reply, why });
   } catch (e) { res.status(502).json({ error: 'AI 연결이 잠깐 안 돼요. 다시 보내 주세요.' }); }
 }
 
