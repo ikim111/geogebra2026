@@ -218,7 +218,7 @@ function gamePage(pvRef, pv){
   if(!pv && ctl.st === 'pause') top = '<div class="win" style="background:#fff3e0;border-color:#ef6c00;color:#e65100">⏸ 선생님이 잠깐 멈췄어요. 화면을 보세요.</div>';
   if(g.phase === 'done') top += '<div class="win">🏆 '+E(g.players[g.winner].no)+'번 '+E(g.players[g.winner].name)+' 승리!</div>';
   $v.innerHTML = card(myGrp+'모둠', top+'<div id="game"></div>'+(g.log&&g.log.length?'<ul class="log">'+g.log.slice().reverse().map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'')
-     + (g.phase==='done' ? '<button class="b main" id="again">🔁 이 모둠으로 다시 하기</button>' : '')
+     + (g.phase==='done' ? againBox(g, pv) : '')
      + (g.phase==='play' && !pv ? restartBox(g) : ''))
      + goBtn('fb','✍️ 소감 쓰러 가기');
   const box = document.getElementById('game');
@@ -232,7 +232,7 @@ function gamePage(pvRef, pv){
   };
   G.view(g, me, A);
   const ag = document.getElementById('again');
-  if(ag) ag.onclick = ()=> BGP.tx(ref, g2=>{ if(g2.phase!=='done') return; g2.phase='lobby'; g2.log=[]; g2.s=null; g2.winner=null; return g2; });
+  if(ag) ag.onclick = ()=> !pv ? voteRestart(ref) : BGP.tx(ref, g2=>{ if(g2.phase!=='done') return; g2.phase='lobby'; g2.log=[]; g2.s=null; g2.winner=null; return g2; });
   const rs = document.getElementById('rsVote');
   if(rs) rs.onclick = ()=> voteRestart(ref);
 }
@@ -250,16 +250,24 @@ function restartBox(g){
   if(vs.length) return '<div class="rsAsk"><b>🔄 '+who+'이(가) 판을 새로 시작하자고 해요 ('+vs.length+'/'+need+'명)</b><p class="hint">모둠원 '+need+'명이 2분 안에 누르면 지금 판은 보관되고 처음부터 다시 해요.</p>'+btn+'</div>';
   return '<details class="rsMore"><summary>⋯ 더 보기</summary><p class="hint">판이 멈추거나 꼬였을 때만 써요. 모둠원 '+need+'명 이상이 2분 안에 눌러야 새로 시작해요(지금 판은 선생님 보관함에 남아요).</p>'+btn+'</details>';
 }
+/* 🔁 끝난 판도 한 명이 바로 비우지 못하게 과반이 눌러야 다시 시작(12-28: 이기자마자 결과가 사라지던 문제) */
+function againBox(g, pv){
+  if(pv) return '<button class="b main" id="again">🔁 이 모둠으로 다시 하기</button>';
+  if((g.order||[]).indexOf(ME) < 0) return '';
+  const vs = rsVotes(g), need = rsNeed(g), mine = vs.indexOf(ME) >= 0;
+  return '<button class="b'+(mine?'':' main')+'" id="again">'+(mine ? '↶ 다시 하기 취소' : '🔁 이 모둠으로 다시 하기')+' ('+vs.length+'/'+need+')</button>'
+    + '<p class="hint">'+(vs.length ? vs.map(k=> E(g.players[k].no)+'번').join('·')+'이(가) 다시 하자고 해요. ' : '')+'모둠원 '+need+'명이 2분 안에 누르면 새 판을 시작해요.</p>';
+}
 function voteRestart(ref){
   let arch = null;
   BGP.tx(ref, g2=>{
     arch = null;
-    if(!g2 || g2.phase !== 'play' || (g2.order||[]).indexOf(ME) < 0) return;
+    if(!g2 || (g2.phase !== 'play' && g2.phase !== 'done') || (g2.order||[]).indexOf(ME) < 0) return;
     g2.rv = g2.rv || {};
     if(g2.rv[ME] && Date.now() - g2.rv[ME] < RS_WIN){ g2.rv[ME] = null; return g2; }
     g2.rv[ME] = Date.now();
     const vs = rsVotes(g2);
-    if(vs.length < rsNeed(g2)){ BGP.addLog(g2, g2.players[ME].no+'번이 새로 시작에 동의 ('+vs.length+'/'+rsNeed(g2)+')'); return g2; }
+    if(vs.length < rsNeed(g2)){ BGP.addLog(g2, g2.players[ME].no+'번이 '+(g2.phase==='done'?'다시 하기':'새로 시작')+'에 동의 ('+vs.length+'/'+rsNeed(g2)+')'); return g2; }
     arch = JSON.parse(JSON.stringify(g2));
     g2.phase = 'lobby'; g2.s = null; g2.order = null; g2.turn = 0; g2.turns = 0; g2.winner = null; g2.rv = null; g2.startAt = null;
     g2.log = ['🔄 모둠원 '+vs.length+'명이 동의해서 새로 시작해요 ('+vs.map(k=>g2.players[k].no+'번').join('·')+')'];

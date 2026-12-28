@@ -47,7 +47,8 @@
   const W = {}; let LAST = null, TIMER = null, TAP = 0;  // TAP: 판 타일을 누르면 바깥 묶음(drop)까지 눌리는 것 막기
   function endTurn(g){ const s = g.s, L = g.order.length; g.turn = (g.turn+1)%L; g.turns = (g.turns||0)+1; s.tStart = Date.now(); }
   function draw(s, k, n){ for(let i=0;i<n && s.pool.length;i++){ s.racks[k] = s.racks[k].concat([s.pool[s.pool.length-1]]); s.pool = s.pool.slice(0,-1); } }
-  function noPlay(g2, k, n, why){ const s = g2.s;
+  function noPlay(g2, k, n, why){ const s = g2.s; if(g2.phase !== 'play') return; // 이미 이긴 판은 건드리지 않는다(12-28)
+   
     if(s.pool.length){ draw(s, k, n); s.passes = 0; BGP.addLog(g2, name(g2,k)+' '+why+' → '+n+'장 가져옴'); }
     else { s.passes = (s.passes||0) + 1; BGP.addLog(g2, name(g2,k)+' '+why+' (더미 없음)');
       if(s.passes >= g2.order.length){ g2.phase = 'done'; let w = g2.order[0]; g2.order.forEach(x=>{ if(rackVal(s.racks[x]) < rackVal(s.racks[w])) w = x; }); g2.winner = w; BGP.addLog(g2, '더미가 비고 모두 못 내서 끝 → 받침 합이 가장 작은 '+name(g2,w)+' 승리'); return; } }
@@ -107,7 +108,7 @@
             + (w.sel.some(x=>x.f==='t') ? '<button class="b" data-a="back">↩ 내 타일로 돌리기</button>' : '')+'</div>';
         }
       }
-      A.html('<div class="rmL">'+h+'</div>');
+      A.html('<div class="rmL" data-uim-nogap>'+h+'</div>');
       // 1분 타이머
       clearInterval(TIMER);
       if(g.phase==='play' && s.tStart){
@@ -130,7 +131,9 @@
         if(!melded && di >= 0 && !isPlayedSet(w,di)){ w.msg = '처음 내려놓을 때는 새 묶음만 만들 수 있어요'; rerender(); return; }
         const moving = takeSel(w); if(di >= 0 && w.table[di]) w.table[di] = arrange(w.table[di].concat(moving.map(m=>m.t))); else w.table.push(arrange(moving.map(m=>m.t)));
         // 빈 묶음 정리 + 새 묶음 표시 다시 계산
-        w.table = w.table.filter(x=> x.length); w.msg=''; rerender(); });
+        w.table = w.table.filter(x=> x.length); w.msg='';
+        if(!w.rack.length && canEnd()){ finish(); return; } // 마지막 타일까지 맞게 놓으면 바로 승리(12-28: 끝내기를 안 눌러 시간이 끝나면 타일이 돌아오던 문제)
+        rerender(); });
       A.on('back', ()=>{ // 이번 차례에 낸 타일만 받침으로
         const pl = w.played.slice(), keep = [];
         w.sel.filter(x=>x.f==='t').forEach(x=>{ const t = w.table[x.i][x.j]; const p = pl.indexOf(t); if(p>=0){ pl.splice(p,1); keep.push(x); } });
@@ -139,7 +142,9 @@
         w.table = w.table.filter(x=> x.length); w.msg=''; rerender(); });
       A.on('reset', ()=>{ W[key] = null; rerender(); });
       A.on('draw', ()=>{ W[key] = null; A.tx(g2=>{ if(g2.phase!=='play' || g2.order[g2.turn]!==me || (g2.turns||0)!==tk) return; noPlay(g2, me, 1, '낼 게 없어서'); return g2; }); });
-      A.on('end', ()=>{ const fin = { table: w.table.map(x=>x.slice()), rack: w.rack.slice(), played: w.played.slice() };
+      A.on('end', finish);
+      function canEnd(){ return w.played.length > 0 && !w.table.some(x=> !judge(x).ok) && (melded || w.table.filter((x,i)=> isPlayedSet(w,i)).reduce((a,x)=> a + judge(x).sum, 0) >= 30); }
+      function finish(){ const fin = { table: w.table.map(x=>x.slice()), rack: w.rack.slice(), played: w.played.slice() };
         A.tx(g2=>{ const t = g2.s; if(g2.phase!=='play' || g2.order[g2.turn]!==me || (g2.turns||0)!==tk) return;
           if(JSON.stringify(t.table) !== JSON.stringify(w.base || t.table)) return;
           if(fin.table.some(x=> !judge(x).ok) || !fin.played.length) return;
@@ -152,7 +157,7 @@
           BGP.addLog(g2, name(g2,me)+' 타일 '+fin.played.length+'장 내려놓음');
           if(!rk.length){ g2.phase = 'done'; g2.winner = me; BGP.addLog(g2, '🎉 '+name(g2,me)+' 타일을 모두 내려놓아 승리!'); return g2; }
           endTurn(g2); return g2; });
-        W[key] = null; });
+        W[key] = null; }
       function takeSel(w){ // 고른 타일을 빼서 돌려준다(뒤에서부터 빼야 자리가 안 꼬임)
         const out = [], ts = w.sel.filter(x=>x.f==='t').sort((a,b)=> b.i-a.i || b.j-a.j), rs = w.sel.filter(x=>x.f==='r').sort((a,b)=> b.i-a.i);
         ts.forEach(x=>{ out.push({ t: w.table[x.i][x.j] }); w.table[x.i].splice(x.j,1); });
@@ -163,20 +168,20 @@
       .tbar{display:flex;justify-content:space-between;font-weight:bold;font-size:14px;padding:0 4px 6px}
       .tmw{height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:0 4px 8px;overflow:hidden}.tmb{height:100%;background:#ffeb3b;transition:width 1s linear}.tmb.low{background:#ff7043}
       .sets{display:flex;flex-wrap:wrap;gap:8px;min-height:80px;align-content:flex-start}
-      .set{display:flex;flex-wrap:wrap;align-items:center;gap:3px;background:rgba(0,0,0,.18);border:2px solid rgba(255,255,255,.3);border-radius:10px;padding:5px 6px;cursor:pointer}
-      .set.bad{border-color:#ff7043;border-style:dashed}.set small{width:100%;font-size:11px;color:#ffccbc}
+      .set{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;background:rgba(0,0,0,.18);border:2px solid rgba(255,255,255,.3);border-radius:10px;padding:5px 6px;cursor:pointer}
+      .set.bad{border-color:#ff7043;border-style:dashed}.set small{width:100%;font-size:12.5px;color:#ffccbc}
       .newset{min-height:56px;min-width:96px;border:2px dashed #ffeb3b!important;background:none!important;color:#ffeb3b;font-weight:bold;font-size:14px;font-family:inherit;justify-content:center}
       .emp{opacity:.8;margin:12px auto}
       .rt{display:inline-flex;align-items:center;justify-content:center;width:34px;height:46px;border-radius:6px;background:linear-gradient(160deg,#fffdf4,#ece4cf);color:var(--c);box-shadow:0 2px 0 #b9ab8a,0 3px 5px rgba(0,0,0,.3);flex:none}
       .rt b{font-size:22px;font-family:'Jua',inherit;line-height:1}.rt.sel{transform:translateY(-6px);box-shadow:0 0 0 3px #1565c0,0 4px 8px rgba(0,0,0,.4)}
       .tt{border:none!important;background:none!important;box-shadow:none!important;padding:0;cursor:pointer;min-height:48px;min-width:34px;display:inline-flex;align-items:center}
       .seats{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;justify-content:center}
-      .seat{display:flex;flex-direction:column;border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:3px 8px;font-size:13px;line-height:1.25;background:rgba(0,0,0,.18)}.seat small{opacity:.9}
+      .seat{display:flex;flex-direction:column;border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:3px 8px;font-size:13px;line-height:1.25;background:rgba(0,0,0,.18)}.seat small{opacity:.9;font-size:12.5px}
       .seat.on{border-color:#ffeb3b;box-shadow:0 0 0 2px #ffeb3b}.seat.me{font-weight:bold}
       .rack{background:#fff;border:2px solid #1565c0;border-radius:12px;padding:8px 10px;margin-bottom:8px}
-      .rh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#1a237e;font-size:14px;margin-bottom:4px}.rh .sp{flex:1}.rh .ok{color:#2e7d32;font-size:12px}.rh .need{color:#ef6c00;font-size:12px}
+      .rh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#1a237e;font-size:14px;margin-bottom:4px}.rh .sp{flex:1}.rh .ok{color:#2e7d32;font-size:12.5px}.rh .need{color:#ef6c00;font-size:12.5px}
       .b.sm{min-height:40px;font-size:13px;padding:4px 10px}
-      .rk{display:flex;flex-wrap:wrap;gap:3px 4px}
+      .rk{display:flex;flex-wrap:wrap;gap:3px 8px}
       .say{margin:6px 0;font-size:15px}.acts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.acts .b{min-height:48px}
       @media (min-width:760px){.rt{width:42px;height:58px}.rt b{font-size:28px}}`
   });

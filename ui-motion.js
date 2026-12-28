@@ -216,7 +216,7 @@
   /* 7) 나란히 붙은 버튼 사이 8px -------------------------------------------------- */
   const gapFix = root=>{
     (root.querySelectorAll ? root.querySelectorAll('button + button, .btn + .btn, button + .btn, .btn + button') : []).forEach(b=>{
-      if(b._uimG || b.closest('.uim-seg')) return; const a = b.previousElementSibling; if(!a || !b.offsetParent || !a.offsetParent) return;
+      if(b._uimG || b.closest('.uim-seg, [data-uim-nogap]')) return; /* data-uim-nogap: 누를 때마다 다시 그리는 게임 판·카드(12-28 카드 들썩임) */ const a = b.previousElementSibling; if(!a || !b.offsetParent || !a.offsetParent) return;
       const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
       if(!ra.width || !rb.width) return;
       const same = Math.abs(ra.top - rb.top) < ra.height / 2 && rb.left >= ra.right - 1;
