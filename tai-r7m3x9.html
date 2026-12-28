@@ -246,7 +246,7 @@ document.getElementById('hdrT').textContent = '📊 교사용 실시간 대시�
   </div>
   <div id="tv" style="display:none;position:fixed;inset:0;background:#1a237e;color:#fff;z-index:50;padding:30px;overflow:auto;">
     <button class="plain" id="tvClose" style="float:right;">닫기</button><h2 style="margin-top:0;">⭐ 우리 반 가장 좋은 AI 질문</h2><div id="tvList" style="font-size:26px;"></div></div>
-  <details class="box" style="border-left-color:#9e9e9e;margin-top:24px;"><summary><b>📦 예전 화면용 칸</b> <span class="note">(옛 AI 화면·옛 2부 칸 — 기록은 그대로, 지금 수업에선 안 써요)</span></summary>
+  <details class="box" id="oldBox" style="border-left-color:#9e9e9e;margin-top:24px;display:none;"><summary><b>📦 예전 화면용 칸</b> <span class="note">(옛 AI 화면·옛 2부 칸 — 기록은 그대로, 지금 수업에선 안 써요)</span></summary>
     <div class="box" style="margin-top:10px;">
     <div class="row"><span class="lab">모드</span><span class="seg" id="modeSeg"><button data-m="off" class="off">🔒 닫기</button><button data-m="general">💬 일반</button><button data-m="tutor">🧑‍🏫 튜터</button></span></div>
     <div class="row"><button class="plain" id="allBtn">이 설정을 5~8반 모두에 적용</button> <span class="st" id="st"></span></div>
@@ -349,12 +349,23 @@ function paintPub(){
 // 📊 2026-12-28 선생님 '교사화면 통일성 — 외심·내심·확률 화면처럼': 외심(t4)과 같은 틀(머리·운영 카드·숫자 카드·①요약뷰 표+학생 선택·②교사용 뷰·③학생용) + tdash.js
 // 1부(?part=1) = live/{번호} 요약(학생이 한 판 만들 때마다 저장, HTML 없음) · 번호를 누를 때만 build/{번호}/v를 읽음 / 2부(?part=2) = pw/{번호}
 // 🙋 기회 더 주기 = t22 'AI 피드백 기회 요청'과 같은 #aiReqBox 모양: 학생 요청 live/{번호}/req → [+3번 주기] → bonus/{번호}={n,ts}(1·2부 공통)
+let lvRaw = {}, oldSum = {};
+function mergeLive(){ lv = {}; new Set([...Object.keys(lvRaw), ...Object.keys(oldSum)]).forEach(n => { const a = lvRaw[n] || {}, o = oldSum[n] || {};
+  const x = Object.assign({}, a); if((+o.v||0) > (+a.v||0)){ x.v = o.v; x.q = o.q; x.ts = Math.max(+a.ts||0, o.ts||0); } if(!x.gal && o.gal) x.gal = 1; if(!x.ts) x.ts = o.gts || 0; if(!x.seen && (o.v || o.gal)) x.seen = x.ts; lv[n] = x; }); paintTable(); }
 let pwRef = null, pw = {}, lvRef = null, bnRef = null, bn = {}, lv = {}, pickN = null, lvVers = [], lvCur = -1, lvTimer = null;
 const ago = t => { if(!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.floor(m/60) + '시간 전'; };
 function listenPw(){ if(pwRef) pwRef.off(); pwRef = db.ref(`rooms/${cls}__aiclass/pw`); pwRef.on('value', s => { pw = obj(s.val()); paintTable(); }); }
 function listenLive(){
   if(lvRef) lvRef.off(); pickN = null; lvVers = []; paintDetail();
-  lvRef = db.ref(`rooms/${cls}__aiclass/live`); lvRef.on('value', s => { lv = obj(s.val()); paintTable(); });
+  lvRef = db.ref(`rooms/${cls}__aiclass/live`); lvRef.on('value', s => { lvRaw = obj(s.val()); mergeLive(); });
+  // 📜 2026-12-28 선생님 '예전 기록도 지금에 맞춰': live 요약이 생기기 전(5반 첫 1부 등) 기록은 build/{번호}/v·gal/{번호}에서 읽기만 해서 표를 채움(기록은 안 고침)
+  oldSum = {}; if(PART === '1'){ const c0 = cls;
+    db.ref(`rooms/${cls}__aiclass/build`).once('value').then(s => { if(c0 !== cls) return; const b = obj(s.val());
+      Object.keys(b).forEach(n => { const vs = b[n] && b[n].v; const arr = (Array.isArray(vs) ? vs : Object.keys(vs||{}).sort((x,y)=>+x-+y).map(k => vs[k])).filter(Boolean);
+        if(arr.length){ const L = arr[arr.length-1]; oldSum[n] = Object.assign(oldSum[n]||{}, { v: arr.length, q: String(L.q||'').slice(0,80), ts: +L.ts || 0 }); } });
+      mergeLive(); }).catch(() => {});
+    db.ref(`rooms/${cls}__aiclass/gal`).once('value').then(s => { if(c0 !== cls) return; const g = obj(s.val());
+      Object.keys(g).forEach(n => { if(g[n]) oldSum[n] = Object.assign(oldSum[n]||{}, { gal: 1, gts: +g[n].ts || 0 }); }); mergeLive(); }).catch(() => {}); }
   if(bnRef) bnRef.off(); bnRef = db.ref(`rooms/${cls}__aiclass/bonus`); bnRef.on('value', s => { bn = obj(s.val()); paintTable(); });
   clearInterval(lvTimer); lvTimer = setInterval(paintTable, 30000);
 }
@@ -441,6 +452,7 @@ document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => { document.
 $('tp1').style.display = PART === '1' ? '' : 'none'; $('tp2').style.display = PART === '2' ? '' : 'none';
 $('introBtn').style.display = PART === '1' ? '' : 'none';
 $('pvOpen').href = PART === '2' ? 'aipw.html?preview=1' : 'aimake.html?preview=1';
+/* 예전 칸은 헷갈려서 숨김(2026-12-28), 주소에 &old=1이면 보임 */ if(new URLSearchParams(location.search).get('old') === '1') $('oldBox').style.display = '';
 $('changeRoomBtn').onclick = () => { const r = $('clsPick'); r.style.display = r.style.display === 'none' ? '' : 'none'; };
 $('classStartBtn').onclick = () => setCtl({ mode: 'general' });
 $('classEndBtn').onclick = () => setCtl({ mode: 'off' });
