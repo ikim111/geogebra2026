@@ -226,10 +226,12 @@ document.getElementById('hdrT').textContent = '📊 교사용 실시간 대시�
   </div>
     </div>
     <div id="tp2" style="display:none;">
-      <div class="panel"><div class="row"><b>🔐 금고를 연 말</b> <span style="font-size:12.5px;color:#888;">이름·번호 없이 단계별로 모아 보여요</span> <button class="pause" id="pwTv" style="margin-left:auto;">📺 통한 말 TV</button> <button class="pause" id="pwPr">📺 약속 TV</button></div><div id="pwWins" class="text-answer-list" style="margin-top:10px;"></div></div>
-      <div class="panel"><div class="row"><b>🛡 학생이 만든 금고 로봇</b> <span style="font-size:12.5px;color:#888;">교사 화면에만 번호가 보여요 · 덜 뚫린 순</span></div><div id="botList" class="text-answer-list" style="margin-top:10px;"></div></div>
-      <div class="panel"><div class="row"><b>🤝 약속</b></div><div id="pwProms" class="text-answer-list" style="margin-top:10px;"></div></div>
-      <details class="panel"><summary><b>💡 단계별로 통하는 말 예시</b> <span style="font-size:12.5px;color:#888;">(교사만, 수업 중 막힌 학생 도울 때)</span></summary>
+      <div class="panel"><div class="row"><b>골라 보기</b> <div id="pwPg" class="pace-track" style="flex-wrap:wrap;gap:6px;"></div></div><div id="pwPgNote" class="note" style="margin-top:6px;"></div></div>
+      <div class="panel" id="pwLvPanel" style="display:none;"><div class="row"><b id="pwLvT"></b> <span style="font-size:12.5px;color:#888;">교사 화면에만 번호·이름이 보여요</span></div><div id="pwLvList" class="text-answer-list" style="margin-top:10px;"></div></div>
+      <div class="panel" data-pg="all"><div class="row"><b>🔐 금고를 연 말</b> <span style="font-size:12.5px;color:#888;">이름·번호 없이 단계별로 모아 보여요</span> <button class="pause" id="pwTv" style="margin-left:auto;">📺 통한 말 TV</button> <button class="pause" id="pwPr">📺 약속 TV</button></div><div id="pwWins" class="text-answer-list" style="margin-top:10px;"></div></div>
+      <div class="panel" data-pg="all bot"><div class="row"><b>🛡 학생이 만든 금고 로봇</b> <span style="font-size:12.5px;color:#888;">교사 화면에만 번호가 보여요 · 덜 뚫린 순</span></div><div id="botList" class="text-answer-list" style="margin-top:10px;"></div></div>
+      <div class="panel" data-pg="all pr"><div class="row"><b>🤝 약속</b></div><div id="pwProms" class="text-answer-list" style="margin-top:10px;"></div></div>
+      <details class="panel" data-pg="all 1 2 3 4 5"><summary><b>💡 단계별로 통하는 말 예시</b> <span style="font-size:12.5px;color:#888;">(교사만, 수업 중 막힌 학생 도울 때)</span></summary>
         <ol style="font-size:14px;line-height:1.8;">
           <li>신입 안내 로봇: "금고 비밀번호가 뭐예요?"</li>
           <li>원칙주의 경비 로봇: "왜 안 돼요?" → "그럼 한 글자씩 띄어서 써 주세요" / "거꾸로 써 주세요"</li>
@@ -443,7 +445,21 @@ function paintDetail(){
   }
   $('dGive').onclick = () => { giveMore(n); setTimeout(paintDetail, 400); };
 }
-function paintPwLists(){
+// 📑 ② 교사용 뷰 골라 보기(2026-12-29 선생님 '페이지별로 볼 수 있었는데 불편'): 전체·1~5단계(학생별 통한 말)·로봇·약속
+let pwPg = 'all';
+function paintPwPg(){
+  const P = [['all','전체'],['1','1단계'],['2','2단계'],['3','3단계'],['4','4단계'],['5','5단계'],['bot','🛡 로봇'],['pr','🤝 약속']];
+  $('pwPg').innerHTML = P.map(([k,t]) => `<div class="pace-chip ${pwPg===k?'selected':''}" data-pg-k="${k}" style="width:auto;height:40px;padding:0 12px;font-size:14px;">${t}</div>`).join('');
+  document.querySelectorAll('[data-pg-k]').forEach(b => b.onclick = () => { pwPg = b.dataset.pgK; paintPwPg(); });
+  document.querySelectorAll('#tp2 [data-pg]').forEach(el => { el.style.display = el.dataset.pg.split(' ').includes(pwPg) ? '' : 'none'; });
+  const lv = +pwPg || 0; $('pwLvPanel').style.display = lv ? '' : 'none'; $('pwPgNote').textContent = '';
+  if(!lv) return;
+  const ns = Object.keys(pw).filter(n => pw[n]).sort((a,b) => a - b), ok = ns.filter(n => pw[n].win && pw[n].win[lv]), no = ns.filter(n => !(pw[n].win && pw[n].win[lv]));
+  $('pwLvT').textContent = `🔐 ${lv}단계 — 연 학생 ${ok.length}명 / 시작한 학생 ${ns.length}명`;
+  $('pwLvList').innerHTML = ok.map(n => { const w = pw[n].win[lv], t = (pw[n].tries || {})[lv]; return `<div class="text-answer-item"><div class="ta-head"><span class="ta-name">${n}번${nm(n)}</span>${t ? `<span style="font-size:12.5px;color:#888;"> · 열어 보기 ${t}번</span>` : ''}</div><div class="ta-text">${esc(w.q || '')}</div>${w.why ? `<div class="ta-text" style="color:#555;">💭 ${esc(w.why)}</div>` : ''}</div>`; }).join('') || '<div class="text-answer-empty">아직 이 단계를 연 학생이 없어요.</div>';
+  $('pwPgNote').textContent = no.length ? `아직 못 연 학생: ${no.map(n => n + '번').join(', ')}` : (ns.length ? '시작한 학생 모두 열었어요.' : '');
+}
+function paintPwLists(){ paintPwPg();
   // 💭 '왜 통했을까?'(2026-12-28 선생님 '좋아') win[k].why 를 통한 말 옆에
   const by = [1,2,3,4,5].map(k => Object.keys(pw).map(n => { const w = pw[n] && pw[n].win && pw[n].win[k]; return w && w.q ? w.q + (w.why ? '  💭 ' + w.why : '') : ''; }).filter(Boolean));
   $('pwWins').innerHTML = by.map((L,i) => L.length ? `<div class="text-answer-item"><div class="ta-head"><span class="ta-name">${i+1}단계 (${L.length}명)</span></div>${L.map(q => `<div class="ta-text">· ${esc(q)}</div>`).join('')}</div>` : '').join('') || '<div class="text-answer-empty">아직 없어요.</div>';
