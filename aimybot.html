@@ -164,6 +164,8 @@ async function publish(){ grab(); if(!check()) return;
   if(m0) m0.textContent = '';
   my.v = (my.v || 0) + 1; save();
   if(PREVIEW){ gal[my.id || 'me'] = { name: my.name, job: my.job, rule: my.rule, v: my.v, ts: Date.now(), won:{} }; toast('미리보기라 저장은 안 했어요. 친구 로봇 도전 탭에 보여요.'); return; }
+  if(!my.id){ try{ myInfo = await api({ mode:'myinfo', k: my.k }); my.id = myInfo.id; }catch(e){} }
+  if(!my.id){ if(m0){ m0.style.color = '#e65100'; m0.textContent = '⚠ 연결이 잠깐 안 됐어요. 쓴 글은 남아 있어요. 한 번 더 눌러 주세요.'; } my.v = Math.max(0, my.v - 1); save(); return; }
   const prev = gal[my.id] || {};
   try{ await db.ref(`${base()}/botgal/${my.id}`).set({ name: my.name, job: my.job, rule: my.rule, v: my.v, ts: Date.now(), won: prev.won || {}, tried: prev.tried || {} }); toast(`✅ ${my.v}번째 판을 올렸어요. 친구들이 도전할 수 있어요.`); }
   catch(e){ toast('⚠ 올리지 못했어요. 다시 눌러 주세요.'); } }
