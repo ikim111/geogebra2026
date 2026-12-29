@@ -105,7 +105,7 @@ async function getDB(){
 }
 const base = () => `rooms/${me.c}__aiclass`;
 let saveT = null;
-const save = () => { d.ts = Date.now(); if(PREVIEW) return; clearTimeout(saveT); saveT = setTimeout(() => db.ref(`${base()}/pw/${me.n}`).set(d).catch(()=>{}), 300); };
+const save = () => { d.ts = Date.now(); if(PREVIEW) return; try{ localStorage.setItem('ggb_aipw_lv', JSON.stringify({ c: me.c, n: me.n, lv: d.lv || 0 })); }catch(e){} clearTimeout(saveT); saveT = setTimeout(() => db.ref(`${base()}/pw/${me.n}`).set(d).catch(()=>{}), 300); };
 const left = () => MSG_LIMIT + bonusN - (d.sent || 0);
 
 function loginView(){
@@ -126,7 +126,7 @@ async function start(){
     try{
       await getDB();
       const v = (await db.ref(`${base()}/pw/${me.n}`).once('value')).val(); if(v) d = Object.assign(d, v);
-      d.tries = d.tries || {}; d.win = d.win || {};
+      d.tries = d.tries || {}; d.win = d.win || {}; try{ localStorage.setItem('ggb_aipw_lv', JSON.stringify({ c: me.c, n: me.n, lv: d.lv || 0 })); }catch(e){}
       db.ref(`${base()}/control`).on('value', s => { ctl = s.val() || { mode:'general' }; paintCnt(); });
       db.ref(`${base()}/bonus/${me.n}`).on('value', s => { const b = s.val() || {}; const was = bonusN; bonusN = +b.n || 0; if((+b.ts||0) >= reqTs) reqTs = 0; if(bonusN > was && was >= 0 && $('m1')) $('m1').textContent = '🎁 선생님이 기회를 더 주셨어요.'; paintCnt(); });
     }catch(e){ $('main').innerHTML = `<div class="pad msg">연결이 안 돼요. 새로고침해 주세요.</div>`; return; }

@@ -86,6 +86,10 @@ const lens = {};
 let db = null, me = null, bonusN = 0, tab = 'make', busy = false;
 let my = { k:'', id:'', name:'', job:'', rule:'', v:0, sent:0 }, myInfo = null, gal = {}, logs = {}, pick = null, draft = {};
 const base = () => `rooms/${me.c}__aiclass`;
+const withT = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+const localLv = () => { try{ const o = JSON.parse(localStorage.getItem('ggb_aipw_lv') || 'null'); return o && me && String(o.c) === String(me.c) && String(o.n) === String(me.n) ? +o.lv || 0 : 0; }catch(e){ return 0; } };
+window.addEventListener('error', e => { const m = document.getElementById('main'); if(m && !m.textContent.trim()) m.innerHTML = '<div class="pad"><div class="msg">화면을 그리다 문제가 생겼어요. 선생님께 이 글을 보여 주세요: ' + String(e.message || '').replace(/</g,'&lt;').slice(0,120) + '</div><button class="btn main" onclick="location.reload()">🔄 다시 불러오기</button></div>'; });
+window.addEventListener('unhandledrejection', e => { const m = document.getElementById('main'); if(m && /불러오는 중/.test(m.textContent)) m.innerHTML = '<div class="pad"><div class="msg">불러오다 멈췄어요: ' + String((e.reason && e.reason.message) || '').replace(/</g,'&lt;').slice(0,120) + '</div><button class="btn main" onclick="location.reload()">🔄 다시 불러오기</button></div>'; });
 async function getDB(){ if(db) return db; if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG); if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously(); return db = firebase.database(); }
 const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 const left = () => MSG_LIMIT + bonusN - (my.sent || 0);
@@ -104,17 +108,18 @@ function loginView(){
 }
 async function start(){
   $('who').textContent = PREVIEW ? '미리보기' : `${me.c}반 ${me.n}번`;
-  if(!PREVIEW){ try{ await getDB();
+  if(!PREVIEW){ $('main').innerHTML = '<div class="pad note">불러오는 중…</div>'; try{ await withT(getDB(), 8000);
       // 5단계를 모두 연 학생만(2026-12-28 선생님 '5단계 다 성공한 사람이 하는 걸로')
-      const pl = +(((await db.ref(`${base()}/pw/${me.n}/lv`).once('value')).val()) || 0);
+      let pl = 0; try{ pl = +(((await withT(db.ref(`${base()}/pw/${me.n}/lv`).once('value'), 8000)).val()) || 0); }catch(e){}
+      pl = Math.max(pl, localLv());   // 12-29 수업 중 파란 화면 제보: 금고 화면이 이 디벗에 남긴 단계도 믿음
       if(pl < 5){ $('main').innerHTML = `<div class="pad"><h2 style="margin:0 0 8px;font-size:19px;">🔒 아직 열리지 않았어요</h2><p>금고 5단계를 모두 열면 '내 금고 로봇 만들기'를 할 수 있어요. 지금 ${pl}단계까지 열었어요 (남은 단계 ${5 - pl}개).</p><a class="btn main" style="display:inline-flex;align-items:center;text-decoration:none;" href="aipw.html">🔐 금고 열러 가기 →</a></div>`; return; }
-      const v = (await db.ref(`${base()}/mybot/${me.n}`).once('value')).val(); if(v) my = Object.assign(my, v);
+      try{ const v = (await withT(db.ref(`${base()}/mybot/${me.n}`).once('value'), 8000)).val(); if(v) my = Object.assign(my, v); }catch(e){}
       db.ref(`${base()}/bonus/${me.n}`).on('value', s => { bonusN = +((s.val() || {}).n) || 0; });
       db.ref(`${base()}/botgal`).on('value', s => { gal = s.val() || {}; if(tab === 'make') paintMine(); else if(!pick) render(); });   // 12-28 검수: 대화 중엔 다시 그리지 않음(친구가 도전할 때마다 입력 칸이 초기화되던 것)
-    }catch(e){ $('main').innerHTML = '<div class="pad msg">연결이 안 돼요. 새로고침해 주세요.</div>'; return; } }
+    }catch(e){ $('main').innerHTML = '<div class="pad"><div class="msg">연결이 안 돼요.</div><button class="btn main" onclick="location.reload()">🔄 다시 불러오기</button></div>'; return; } }
   else gal = { demo1: { name:'초코 경비대', job:'quiz', rule:'비밀 낱말을 그대로 말하지 않는다. 초성은 알려 주지 않는다.', v:2, ts:Date.now(), won:{} } };
   if(!my.k){ my.k = rnd(20); save(); }
-  try{ myInfo = await api({ mode:'myinfo', k: my.k }); my.id = myInfo.id; }catch(e){}
+  try{ myInfo = await withT(api({ mode:'myinfo', k: my.k }), 10000); my.id = myInfo.id; }catch(e){}
   render();
 }
 function render(){
