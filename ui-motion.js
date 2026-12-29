@@ -52,6 +52,12 @@
   .uim-skel .sk.t{height:20px;width:45%;} .uim-skel .sk.s{width:70%;}
   @keyframes uimShine{0%{background-position:100% 0}100%{background-position:0 0}}
   .uim-skel .sk-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+  /* 로딩 바 줄무늬(2026-12-29, Harrison 외 CHI 2010): 차는 방향과 반대(왼쪽)로 흐름. 색은 바의 background-color 그대로, 위에 흰 줄만 얹는다.
+     끝을 아는 바 = UIM.stripe(바).set(실제 진행률 0~1) / 끝을 모르는 바 = <div class="uim-load"><i></i></div>(같은 속도, % 없음). 동작 줄이기면 멈춘 줄무늬만. */
+  .uim-stripe,.uim-load>i{background-image:linear-gradient(45deg,rgba(255,255,255,.38) 25%,transparent 25% 50%,rgba(255,255,255,.38) 50% 75%,transparent 75%)!important;background-size:20px 20px!important;}
+  .uim-load{width:min(320px,70%);height:10px;border-radius:6px;overflow:hidden;background:rgba(205,214,244,.2);}
+  .uim-load>i{display:block;height:100%;background-color:#7b1fa2;animation:uimBack .34s linear infinite;}
+  @keyframes uimBack{from{background-position:0 0}to{background-position:-20px 0}}
   /* 롱 프레스: 1초 꾹 — 누르는 동안 빨갛게 차오름 */
   .uim-lp{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
   .uim-lp .uim-lpfill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(229,57,53,.28);pointer-events:none;}
@@ -379,5 +385,14 @@
     return { close };
   }
 
-  window.UIM = { flip, toast, off };
+  /* 끝을 아는 로딩 바: 처음 빠르게(4배) → 끝으로 갈수록 느리게(1배). 속도만 바꾸고 바 길이·숫자는 건드리지 않는다. */
+  function stripe(el){
+    el.classList.add('uim-stripe');
+    const a = anim(el, [{ backgroundPosition:'0 0' }, { backgroundPosition:'-20px 0' }], { duration:667, iterations:Infinity });
+    const set = p=>{ if(a) a.playbackRate = 4 - 3 * Math.min(1, Math.max(0, p || 0)); };
+    set(0);
+    return { set, stop(){ if(a) a.cancel(); el.classList.remove('uim-stripe'); } };
+  }
+
+  window.UIM = { flip, toast, off, stripe };
 })();

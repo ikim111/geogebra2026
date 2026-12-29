@@ -75,6 +75,7 @@
   #code{flex:1;margin:0;background:#1e1e2e;color:#cdd6f4;border-radius:12px;padding:12px;font:12.5px/1.5 Menlo,Consolas,monospace;overflow:auto;white-space:pre-wrap;word-break:break-all;min-height:400px;}
   #code .cur{background:#cba6f7;color:#1e1e2e;}
   .wait{position:absolute;inset:12px;background:rgba(30,30,46,.92);border-radius:12px;color:#cdd6f4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:15px;}
+  .wait .uim-load>i{background-color:#cba6f7;}
   .wait b{font-size:34px;color:#cba6f7;font-variant-numeric:tabular-nums;}
   .err{margin:0 12px 8px;font-size:13.5px;color:#c62828;border:2px solid #c62828;border-radius:10px;padding:8px 12px;background:#fff;}
   .err button{margin-left:8px;}
@@ -256,7 +257,7 @@ function paintStage(){
   else if(view === 'cmp') h = pv ? `<div class="pane old"><div class="cap">${cur}판 (전)</div>${frame('frOld', pv)}</div><div class="pane"><div class="cap">${cur+1}판 (후) — "${esc((v.q||'').slice(0,30))}"</div>${frame('fr', v)}</div>`
     : `<div class="empty">두 번째 판부터 전후를 나란히 볼 수 있어요.</div>`;
   else h = `<div class="pane">${frame('fr', v)}</div>`;
-  if(busy) h += `<div class="wait"><div>🤖 AI가 코드를 짜는 중</div><b id="sec">0초</b><div style="font-size:13px;opacity:.8;">보통 20~60초 걸려요</div></div>`;
+  if(busy) h += `<div class="wait"><div>🤖 AI가 코드를 짜는 중</div><b id="sec">0초</b><div class="uim-load" aria-hidden="true"><i></i></div><div style="font-size:13px;opacity:.8;">보통 20~60초 걸려요</div></div>`;
   $('view').innerHTML = h;
   if($('fr')) $('fr').srcdoc = wrapHtml(v.html, toolData);
   if($('frOld')) $('frOld').srcdoc = wrapHtml(pv.html, {});

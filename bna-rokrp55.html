@@ -242,7 +242,7 @@ $('goBtn').addEventListener('click', async () => {
   const { rows, errs } = parseSeg($('seg').value);
   if (errs.length || !rows.length) { msg.innerHTML = `<span class="bad">쪽 나누기 목록을 확인해 주세요.\n${esc(errs.join('\n') || '목록이 비어 있어요.')}</span>`; return; }
   if (!confirm(`${cls}반 ${rows.length}명의 채점본을 올릴까요?`)) return;
-  $('goBtn').disabled = true; bar.style.width = '0';
+  $('goBtn').disabled = true; bar.style.width = '0'; const st = window.UIM && UIM.stripe ? UIM.stripe(bar) : null;
   try {
     if (!window.pdfjsLib) throw new Error('PDF 도구를 불러오지 못했어요. 새로고침해 보세요.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -260,7 +260,7 @@ $('goBtn').addEventListener('click', async () => {
         const i = next++, j = jobs[i];
         const jpg = await pageToJpeg(pdf, j.p);
         urls[i] = await put(`bn/${cls}/${j.num}/p${j.k}.jpg`, jpg, 'image/jpeg');
-        done++; bar.style.width = (done / total * 100) + '%'; msg.textContent = `⏳ 올리는 중… ${done}/${total}쪽 (${j.num}번)`;
+        done++; bar.style.width = (done / total * 100) + '%'; if (st) st.set(done / total); msg.textContent = `⏳ 올리는 중… ${done}/${total}쪽 (${j.num}번)`;
       }
     }
     await Promise.all(Array.from({ length: Math.min(PAR, jobs.length) }, worker));
@@ -279,6 +279,7 @@ $('goBtn').addEventListener('click', async () => {
   } catch (e) {
     msg.innerHTML = `<span class="bad">❌ ${esc(e.message || e)}</span>`;
   }
+  if (st) st.stop();
   $('goBtn').disabled = false;
 });
 </script>
