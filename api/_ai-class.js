@@ -74,7 +74,7 @@ async function buildExp(res, b, apiKey) {
     const usage = []; let html = '', how = 'full', raw = '';
     if (e.patch && prev) { const a = await ask(BUILD_PATCH); usage.push(a.u); raw = a.out; html = patchApply(prev, a.out) || ''; how = html ? 'patch' : 'full'; if (!html) { html = whole(a.out); how = html ? 'patch-full' : 'fallback'; } }
     if (!html) { const a = await ask(BUILD); usage.push(a.u); html = whole(a.out); }
-    res.status(200).json({ html, how, usage, model, ms: Date.now() - t0, raw: how === 'fallback' ? raw.slice(0, 4000) : '' });
+    res.status(200).json({ html, how, usage, model, ms: Date.now() - t0, raw: raw.slice(0, 8000) });
   } catch (x) { res.status(502).json({ error: String(x.message || x) }); }
 }
 async function build(res, b, apiKey) {
