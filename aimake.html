@@ -271,6 +271,7 @@ function pick(i){ if(busy || typing) return; cur = i; lastErr = ''; paintStage()
 function liveSum(){ if(PREVIEW || !db || !me) return; const last = vers[vers.length-1]; db.ref(`${base()}/live/${me.n}`).update({ v: vers.length, q: last ? String(last.q||'').slice(0,80) : '', ts: last ? (last.ts||Date.now()) : 0, seen: Date.now(), gal: sent ? 1 : 0 }).catch(()=>{}); }
 async function send(q){
   q = String(q||'').trim(); if(!q || busy) return;
+  if(!PREVIEW && (ctl.mode === 'off' || BUILD_LIMIT + bonusN - vers.length <= 0)) return paintSend();   // 12-29: 엔터·오류 고치기로 횟수 제한과 수업 종료를 지나치던 것 막음
   for(const [re, what] of PII) if(re.test(q)) return sysSay(`${what}처럼 보이는 내용이 있어요. 빼고 다시 부탁해 주세요.`);
   busy = true; lastErr = ''; $('msg').value = draftMsg = ''; $('msg').style.height = '';
   const prev = cur >= 0 ? vers[cur].html : '';

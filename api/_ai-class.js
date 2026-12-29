@@ -46,6 +46,37 @@ const BUILD = `${COMMON}
 - 앞의 HTML이 주어지면 그것을 바탕으로 학생이 말한 곳만 고치고, 나머지는 그대로 둔 전체 HTML을 다시 줘.
 - 폭력적·무서운·남을 놀리는 내용(친구 순위·외모 평가·특정 사람 평가 등), 실제 사람 이름, 개인정보, 로그인·비밀번호 입력 화면처럼 속이는 화면은 만들지 말고 다른 주제를 제안해. (2026-12-27 GPT 검수 반영)
 - 답 형식: 첫 줄에 "메모: (무엇을 만들었/고쳤는지 한 문장, 친구에게 말하듯)" 둘째 줄에 "질문: (부탁이 짧거나 학생이 정해야 할 것이 남았을 때만, 딱 한 가지. 예: 자유 시간은 무슨 색으로 할까요? 물을 게 없으면 이 줄은 쓰지 마)" 다음 줄부터 \`\`\`html 코드 블록 하나.`;
+// ✂️ 시험용(2026-12-29 선생님 '이거 테스트 충분히 해봐'): 99반이 exp를 보낼 때만. 학생 화면은 아직 안 씀.
+const patchApply = require('./_ai-patch').apply;
+const BUILD_PATCH = BUILD.replace('나머지는 그대로 둔 전체 HTML을 다시 줘.', '전체를 다시 쓰지 말고 바뀌는 조각만 줘.').replace(/ 다음 줄부터 ```html 코드 블록 하나\.$/, '') + `
+다음 줄부터 바뀌는 조각을 아래 모양으로 하나 이상 써(코드 블록 표시 없이):
+<<<
+(지금 HTML에서 바꿀 부분을 그대로 베낀 줄. 한 곳만 가리키도록 줄 전체를 1~6줄)
+===
+(그 자리에 넣을 새 줄)
+>>>
+- 위쪽은 지금 HTML의 글자와 똑같아야 하고, 지금 HTML 안에 딱 한 번만 나오는 부분이어야 해.
+- 새 기능을 더할 때는 가까운 줄을 베낀 뒤 새 줄을 함께 써. HTML·CSS·JavaScript에서 바뀌는 곳을 빠뜨리지 마.
+- 거의 모두 바뀌는 부탁(다른 도구로 새로 만들기 등)이면 조각 대신 \`\`\`html 코드 블록 하나로 전체 HTML을 줘.`;
+async function buildExp(res, b, apiKey) {
+  const t0 = Date.now(), message = S(b.message, 800), prev = S(b.prev, 40000), e = b.exp || {};
+  const model = e.model === '3.1' ? 'gemini-3.1-flash-lite' : GEMINI_MODEL;
+  const ask = async sys => {
+    const text = prev ? `지금 화면의 HTML:\n\`\`\`html\n${prev}\n\`\`\`\n\n고쳐 달라는 부탁: ${message}` : `만들어 달라는 부탁: ${message}`;
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 16000 } }) });
+    if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 200));
+    const d = await r.json(), c = (d.candidates || [])[0];
+    return { out: ((c && c.content && c.content.parts) || []).map(p => p.text || '').join(''), u: d.usageMetadata || {} };
+  };
+  const whole = o => { const m = o.match(/```html\s*([\s\S]*?)```/i) || o.match(/(<!DOCTYPE html[\s\S]*<\/html>)/i); return m ? m[1].trim() : ''; };
+  try {
+    const usage = []; let html = '', how = 'full', raw = '';
+    if (e.patch && prev) { const a = await ask(BUILD_PATCH); usage.push(a.u); raw = a.out; html = patchApply(prev, a.out) || ''; how = html ? 'patch' : 'full'; if (!html) { html = whole(a.out); how = html ? 'patch-full' : 'fallback'; } }
+    if (!html) { const a = await ask(BUILD); usage.push(a.u); html = whole(a.out); }
+    res.status(200).json({ html, how, usage, model, ms: Date.now() - t0, raw: how === 'fallback' ? raw.slice(0, 4000) : '' });
+  } catch (x) { res.status(502).json({ error: String(x.message || x) }); }
+}
 async function build(res, b, apiKey) {
   const t0 = Date.now();
   const message = S(b.message, 800), prev = S(b.prev, 40000);
@@ -228,6 +259,7 @@ module.exports = async function aiClass(req, res, b) {
   if (!apiKey) { res.status(500).json({ error: 'GEMINI_API_KEY가 설정되지 않았어요.' }); return; }
   if (b.mode === 'mybot' || b.mode === 'mycheck' || b.mode === 'myinfo' || b.mode === 'mytest') { await myBot(res, b, apiKey); return; }
   if (b.mode === 'pw' || b.mode === 'pwcheck' || b.mode === 'pwinfo') { if (b.mode !== 'pw') b.message = b.message || '-'; await pwChat(res, b, apiKey); return; }
+  if (b.mode === 'build' && b.exp && String(b.c) === '99') { await buildExp(res, b, apiKey); return; }
   if (b.mode === 'build') { if (!S(b.message)) { res.status(400).json({ error: '부탁이 비어 있어요.' }); return; } await build(res, b, apiKey); return; }
   const message = S(b.message, 1500);
   if (!message) { res.status(400).json({ error: '질문이 비어 있어요.' }); return; }
