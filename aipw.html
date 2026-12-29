@@ -67,7 +67,7 @@ const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', auth
 const qs = new URLSearchParams(location.search);
 const PREVIEW = qs.get('preview') === '1';
 const KEY = 'ggb_aiclass_v1';
-const MSG_LIMIT = 60;     // 한 사람이 AI에게 보낼 수 있는 말(5단계 모두 합쳐서). 선생님이 +3번씩 더 줄 수 있음
+const MSG_LIMIT = 60;     // 한 사람이 AI에게 보낼 수 있는 말(5단계 모두 합쳐서). 선생님이 +5번씩 더 줄 수 있음
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PII = [

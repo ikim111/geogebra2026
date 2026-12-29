@@ -351,7 +351,7 @@ function paintPub(){
 }
 // 📊 2026-12-28 선생님 '교사화면 통일성 — 외심·내심·확률 화면처럼': 외심(t4)과 같은 틀(머리·운영 카드·숫자 카드·①요약뷰 표+학생 선택·②교사용 뷰·③학생용) + tdash.js
 // 1부(?part=1) = live/{번호} 요약(학생이 한 판 만들 때마다 저장, HTML 없음) · 번호를 누를 때만 build/{번호}/v를 읽음 / 2부(?part=2) = pw/{번호}
-// 🙋 기회 더 주기 = t22 'AI 피드백 기회 요청'과 같은 #aiReqBox 모양: 학생 요청 live/{번호}/req → [+3번 주기] → bonus/{번호}={n,ts}(1·2부 공통)
+// 🙋 기회 더 주기 = t22 'AI 피드백 기회 요청'과 같은 #aiReqBox 모양: 학생 요청 live/{번호}/req → [+5번 주기] → bonus/{번호}={n,ts}(1·2부 공통)
 let lvRaw = {}, oldSum = {}, NM = {};
 // 👤 학생 이름(2026-12-28 선생님 '교사화면에 학생이름'): 자리 배치 명단 rooms/{반}__seat20/roster를 교사 화면에서만 읽어 번호 옆에 붙임. 학생 화면·TV·AI·AI 수업 기록에는 이름을 넣지 않음
 const nm = n => NM[n] ? ' ' + esc(NM[n]) : '';
@@ -389,7 +389,7 @@ function listenLive(){
   clearInterval(lvTimer); lvTimer = setInterval(paintTable, 30000);
 }
 const reqOn = n => lv[n] && +lv[n].req > ((bn[n] && +bn[n].ts) || 0);
-function giveMore(n){ const cur = bn[n] || {}; db.ref(`rooms/${cls}__aiclass/bonus/${n}`).set({ n: (+cur.n || 0) + 3, ts: Date.now() }); }
+function giveMore(n){ const cur = bn[n] || {}; db.ref(`rooms/${cls}__aiclass/bonus/${n}`).set({ n: (+cur.n || 0) + 5, ts: Date.now() }); }
 function paintTable(){
   $('currentRoomLabel').textContent = cls + '반';
   const nums = Object.keys(PART === '2' ? pw : lv).filter(n => PART === '2' ? pw[n] && pw[n].started : lv[n] && (lv[n].v || lv[n].seen)).sort((a,b) => +a - +b);
@@ -422,7 +422,7 @@ function paintTable(){
   // 🙋 기회 요청 상자(t22와 같은 모양)
   const reqs = Object.keys(lv).filter(reqOn).sort((a,b)=>+a-+b);
   $('aiReqBox').innerHTML = `<b style="color:#5e35b1;">🙋 AI 기회를 더 요청한 학생 ${reqs.length}명</b>${reqs.length ? '' : '<span style="color:#888;font-size:13.5px;margin-left:8px;">아직 없어요. 횟수를 다 쓴 학생이 요청하면 여기에 떠요.</span>'}
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">${reqs.map(n => `<span style="display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #d1c4e9;border-radius:8px;padding:4px 8px;font-size:14px;">${n}번${nm(n)} <button data-give="${n}" style="border:none;background:#5e35b1;color:#fff;border-radius:6px;padding:3px 9px;font-size:13px;cursor:pointer;font-family:inherit;">+3번 주기</button></span>`).join('')}</div>`;
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">${reqs.map(n => `<span style="display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #d1c4e9;border-radius:8px;padding:4px 8px;font-size:14px;">${n}번${nm(n)} <button data-give="${n}" style="border:none;background:#5e35b1;color:#fff;border-radius:6px;padding:3px 9px;font-size:13px;cursor:pointer;font-family:inherit;">+5번 주기</button></span>`).join('')}</div>`;
   document.querySelectorAll('[data-give]').forEach(b => b.onclick = () => giveMore(b.dataset.give));
 }
 async function openOne(n){
@@ -434,7 +434,7 @@ async function openOne(n){
 }
 function paintDetail(){
   const n = pickN; if(!n){ $('detail').innerHTML = '<h3>학생 선택</h3><div class="empty">표에서 학생 번호를 클릭하면<br>상세 내용이 여기 나와요.</div>'; return; }
-  const give = `<div class="row" style="margin:6px 0 10px;"><button class="pause" id="dGive" style="background:#fff;color:#5e35b1;border-color:#b39ddb;">+3번 주기</button><span style="font-size:12.5px;color:#888;">더 준 기회 ${(bn[n] && bn[n].n) || 0}번</span></div>`;
+  const give = `<div class="row" style="margin:6px 0 10px;"><button class="pause" id="dGive" style="background:#fff;color:#5e35b1;border-color:#b39ddb;">+5번 주기</button><span style="font-size:12.5px;color:#888;">더 준 기회 ${(bn[n] && bn[n].n) || 0}번</span></div>`;
   if(PART === '2'){ const r = pw[n] || {};
     $('detail').innerHTML = `<h3>${n}번${nm(n)} · ${Math.min(5, +r.lv||0)}단계까지 엶</h3>${give}` + [1,2,3,4,5].map(k => `<div class="drow"><span>${k}단계</span><span class="st ${r.win && r.win[k] ? 'ok' : 'no'}">${r.win && r.win[k] ? '✓ ' + esc(String(r.win[k].q||'').slice(0,30)) + (r.win[k].why ? '<br><span style="font-weight:normal;color:#555;">💭 ' + esc(r.win[k].why) + '</span>' : '') : '—'}</span></div>`).join('') + (r.promise ? `<div style="margin-top:10px;font-size:13px;">🤝 앞으로 AI를 쓸 때 나는 ${esc(r.promise)}</div>` : '');
   } else if(!lvVers.length){ $('detail').innerHTML = `<h3>${n}번${nm(n)}</h3>${give}<div class="empty">아직 만든 도구가 없어요.</div>`;
