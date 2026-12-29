@@ -73,7 +73,7 @@
 <header><h1>🛡 AI 수업 · 내 금고 로봇 만들기</h1><span id="who" style="font-size:13px;"></span><a id="prLink" href="aipw.html#end">✍️ 약속 쓰기</a><a href="student.html">목차</a></header>
 <div class="wrap"><div class="card" id="main"></div></div>
 <script>
-const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.firebaseio.com', projectId:'brojuntest' };
+const FIREBASE_CONFIG = { apiKey:'AIzaSyBK7NlpKOr1ozAXF96vS8p7YyjiNaAJlfI', authDomain:'brojuntest.firebaseapp.com', databaseURL:'https://brojuntest-default-rtdb.asia-southeast1.firebasedatabase.app', projectId:'brojuntest' };
 const qs = new URLSearchParams(location.search), PREVIEW = qs.get('preview') === '1', KEY = 'ggb_aiclass_v1', MSG_LIMIT = 60;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -110,10 +110,11 @@ async function start(){
   $('who').textContent = PREVIEW ? '미리보기' : `${me.c}반 ${me.n}번`;
   if(!PREVIEW){ $('main').innerHTML = '<div class="pad note">불러오는 중…</div>'; try{ await withT(getDB(), 8000);
       // 5단계를 모두 연 학생만(2026-12-28 선생님 '5단계 다 성공한 사람이 하는 걸로')
+      const rMy = db.ref(`${base()}/mybot/${me.n}`).once('value');   // 단계와 함께 읽음(차례로 기다리지 않게)
       let pl = 0; try{ pl = +(((await withT(db.ref(`${base()}/pw/${me.n}/lv`).once('value'), 8000)).val()) || 0); }catch(e){}
       pl = Math.max(pl, localLv());   // 12-29 수업 중 파란 화면 제보: 금고 화면이 이 디벗에 남긴 단계도 믿음
       if(pl < 5){ $('main').innerHTML = `<div class="pad"><h2 style="margin:0 0 8px;font-size:19px;">🔒 아직 열리지 않았어요</h2><p>금고 5단계를 모두 열면 '내 금고 로봇 만들기'를 할 수 있어요. 지금 ${pl}단계까지 열었어요 (남은 단계 ${5 - pl}개).</p><a class="btn main" style="display:inline-flex;align-items:center;text-decoration:none;" href="aipw.html">🔐 금고 열러 가기 →</a></div>`; return; }
-      try{ const v = (await withT(db.ref(`${base()}/mybot/${me.n}`).once('value'), 8000)).val(); if(v) my = Object.assign(my, v); }catch(e){}
+      const v = (await withT(rMy, 8000)).val(); if(v) my = Object.assign(my, v);   // 못 읽으면 아래 catch로(빈 로봇으로 덮어쓰지 않게 멈춤)
       db.ref(`${base()}/bonus/${me.n}`).on('value', s => { bonusN = +((s.val() || {}).n) || 0; });
       db.ref(`${base()}/botgal`).on('value', s => { gal = s.val() || {}; if(tab === 'make') paintMine(); else if(!pick) render(); });   // 12-28 검수: 대화 중엔 다시 그리지 않음(친구가 도전할 때마다 입력 칸이 초기화되던 것)
     }catch(e){ $('main').innerHTML = '<div class="pad"><div class="msg">연결이 안 돼요.</div><button class="btn main" onclick="location.reload()">🔄 다시 불러오기</button></div>'; return; } }
