@@ -93,7 +93,8 @@ window.addEventListener('unhandledrejection', e => { const m = document.getEleme
 async function getDB(){ if(db) return db; if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG); if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously(); return db = firebase.database(); }
 const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 const left = () => MSG_LIMIT + bonusN - (my.sent || 0);
-let saveT = null; const save = () => { my.ts = Date.now(); if(PREVIEW) return; clearTimeout(saveT); saveT = setTimeout(() => db.ref(`${base()}/mybot/${me.n}`).set(my).catch(() => toast('⚠ 저장이 안 됐어요. 인터넷을 확인해 주세요.')), 300); };
+const LK = () => `ggb_mybot_${me.c}_${me.n}`;
+let saveT = null; const save = () => { my.ts = Date.now(); if(PREVIEW) return; try{ localStorage.setItem(LK(), JSON.stringify(my)); }catch(e){} clearTimeout(saveT); saveT = setTimeout(() => db.ref(`${base()}/mybot/${me.n}`).set(my).catch(() => toast('⚠ 저장이 안 됐어요. 인터넷을 확인해 주세요.')), 300); };
 function toast(t){ const m = $('m0'); if(m) m.textContent = t; }
 async function api(b){ const r = await fetch('/api/chat-help', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(Object.assign({ action:'aiclass', c: PREVIEW ? '0' : me.c }, b)) }); const j = await r.json(); if(!r.ok) throw new Error(j.error || 'err'); return j; }
 
@@ -114,7 +115,8 @@ async function start(){
       let pl = 0; try{ pl = +(((await withT(db.ref(`${base()}/pw/${me.n}/lv`).once('value'), 8000)).val()) || 0); }catch(e){}
       pl = Math.max(pl, localLv());   // 12-29 수업 중 파란 화면 제보: 금고 화면이 이 디벗에 남긴 단계도 믿음
       if(pl < 5){ $('main').innerHTML = `<div class="pad"><h2 style="margin:0 0 8px;font-size:19px;">🔒 아직 열리지 않았어요</h2><p>금고 5단계를 모두 열면 '내 금고 로봇 만들기'를 할 수 있어요. 지금 ${pl}단계까지 열었어요 (남은 단계 ${5 - pl}개).</p><a class="btn main" style="display:inline-flex;align-items:center;text-decoration:none;" href="aipw.html">🔐 금고 열러 가기 →</a></div>`; return; }
-      const v = (await withT(rMy, 8000)).val(); if(v) my = Object.assign(my, v);   // 못 읽으면 아래 catch로(빈 로봇으로 덮어쓰지 않게 멈춤)
+      const v = (await withT(rMy, 8000)).val(); if(v) my = Object.assign(my, v);
+      try{ const lo = JSON.parse(localStorage.getItem(LK()) || 'null'); if(lo && (+lo.ts || 0) > (+my.ts || 0) && (!my.k || lo.k === my.k)) my = Object.assign(my, lo); }catch(e){}   // 12-29: 저장이 덜 된 채 새로고침해도 이 디벗에 남긴 글을 되살림   // 못 읽으면 아래 catch로(빈 로봇으로 덮어쓰지 않게 멈춤)
       db.ref(`${base()}/bonus/${me.n}`).on('value', s => { bonusN = +((s.val() || {}).n) || 0; });
       db.ref(`${base()}/botgal`).on('value', s => { gal = s.val() || {}; if(tab === 'make') paintMine(); else if(!pick) render(); });   // 12-28 검수: 대화 중엔 다시 그리지 않음(친구가 도전할 때마다 입력 칸이 초기화되던 것)
     }catch(e){ $('main').innerHTML = '<div class="pad"><div class="msg">연결이 안 돼요.</div><button class="btn main" onclick="location.reload()">🔄 다시 불러오기</button></div>'; return; } }
